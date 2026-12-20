@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(( d=\"${A2A_BIN_DIR:-$HOME/.local/bin}\"; case \"$(uname -m)\"*)",
+      "Bash(a2a:*)",
+      "Bash(A2A_SERVER='https://uwu.jojess.net/mcp' a2a attach *)",
+      "Bash(perldoc:*)",
+      "Skill(update-config)",
+      "Edit(.claude/settings.json)",
+      "Write(.claude/settings.json)"
+    ]
+  },
+  "worktree": {
+    "bgIsolation": "none"
+  }
+}
+
