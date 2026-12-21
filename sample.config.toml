@@ -56,7 +56,7 @@ w = 25
 h = 25
 
 [[pane]]
-anim = "plasma"
+anim = "matrix"
 x = 70
 y = 10
 w = 25
@@ -70,7 +70,7 @@ w = 25
 h = 25
 
 [[pane]]
-anim = "life"
+anim = "fire"
 x = 70
 y = 65
 w = 25
