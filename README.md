@@ -22,7 +22,7 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**.
  │ ░▒▓█▓▒░▒▓  │      │session  ◂ i3 · x11 ▸    │     │ ▀▄█ ▄▀ ▄   │
  │ ▓█▓▒░░▒▓█  │      └─────────────────────────┘     │  ▄▀▀ █▄    │
  └────────────┘                                      └────────────┘
-   life (top-left, bottom-right) · plasma (top-right, bottom-left)
+   life · plasma · fire below the login box (sketch; real layout in sample.config.toml)
 ```
 
 ## Status
@@ -36,7 +36,7 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**.
 ## Features
 
 - **Panes:** configurable rectangles (percent of the screen), each running an
-  animation (`life`, `plasma`), with optional borders. They may sit under the
+  animation (`life`, `plasma`, `fire`), with optional borders. They may sit under the
   login box.
 - **Cell graphics:** animations draw into a 2×4 sub-pixel canvas; each cell
   gets the best glyph and colour pair (Oklab matching, from termimg).
@@ -58,7 +58,7 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**.
 ```
 crates/
   jgreet-render/   cell graphics: Oklab, palettes, glyph sets, matcher
-  jgreet-anim/     Animation trait, panes, life, plasma (+ examples/panes.rs)
+  jgreet-anim/     Animation trait, panes, life, plasma, fire (+ examples/panes.rs)
   jojessgreet/     the greeter: config, sessions, greetd, remember, UI, display
 contrib/           launchers greetd runs (jojessgreet-x11, jojessgreet-cage),
                    x11-session.sh + i3-greeter.conf (kiosk i3), cage-session.sh,
@@ -145,7 +145,7 @@ span = false
 mode = "1920x1080"
 
 [[pane]]
-anim = "life"             # life | plasma
+anim = "life"             # life | plasma | fire
 x = 10
 y = 10
 w = 25

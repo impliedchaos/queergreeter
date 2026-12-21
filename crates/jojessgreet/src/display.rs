@@ -24,10 +24,18 @@ pub struct Output {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Role {
-    Primary { mode: String },
-    Mirror { mode: String, of: String },
+    Primary {
+        mode: String,
+    },
+    Mirror {
+        mode: String,
+        of: String,
+    },
     /// Placed to the right of `right_of` (span).
-    Beside { mode: String, right_of: String },
+    Beside {
+        mode: String,
+        right_of: String,
+    },
     Off,
 }
 
@@ -78,7 +86,13 @@ pub fn plan(
 ) -> Vec<(String, Role)> {
     let has = |o: &Output| o.modes.iter().any(|m| m == wanted);
     let any_wanted = outputs.iter().any(has);
-    let usable = |o: &Output| if any_wanted { has(o) } else { o.preferred.is_some() };
+    let usable = |o: &Output| {
+        if any_wanted {
+            has(o)
+        } else {
+            o.preferred.is_some()
+        }
+    };
     let mode_for = |o: &Output| {
         if any_wanted {
             wanted.to_string()
@@ -101,7 +115,10 @@ pub fn plan(
                 Some(m) if m.name == o.name => Role::Primary { mode: mode_for(o) },
                 Some(_) if span && usable(o) => {
                     let right_of = last.replace(o.name.clone()).unwrap_or_default();
-                    Role::Beside { mode: mode_for(o), right_of }
+                    Role::Beside {
+                        mode: mode_for(o),
+                        right_of,
+                    }
                 }
                 Some(m) if mirror && usable(o) => Role::Mirror {
                     mode: mode_for(o),
@@ -120,7 +137,15 @@ pub fn xrandr_args(plan: &[(String, Role)]) -> Vec<String> {
     let mut push = |a: &[&str]| args.extend(a.iter().map(|s| s.to_string()));
     for (name, role) in plan {
         if let Role::Primary { mode } = role {
-            push(&["--output", name, "--primary", "--mode", mode, "--pos", "0x0"]);
+            push(&[
+                "--output",
+                name,
+                "--primary",
+                "--mode",
+                mode,
+                "--pos",
+                "0x0",
+            ]);
         }
     }
     for (name, role) in plan {
@@ -170,7 +195,13 @@ DisplayPort-1-3 disconnected (normal left inverted right x axis y axis)
 
     #[test]
     fn mirrors_all_at_1080p_with_displayport_2_primary() {
-        let p = plan(&parse_xrandr(NIWAISHI), "DisplayPort-2", true, false, "1920x1080");
+        let p = plan(
+            &parse_xrandr(NIWAISHI),
+            "DisplayPort-2",
+            true,
+            false,
+            "1920x1080",
+        );
         assert_eq!(
             xrandr_args(&p).join(" "),
             "--output DisplayPort-2 --primary --mode 1920x1080 --pos 0x0 \
@@ -181,7 +212,13 @@ DisplayPort-1-3 disconnected (normal left inverted right x axis y axis)
 
     #[test]
     fn span_places_displays_side_by_side_primary_first() {
-        let p = plan(&parse_xrandr(NIWAISHI), "DisplayPort-2", true, true, "1920x1080");
+        let p = plan(
+            &parse_xrandr(NIWAISHI),
+            "DisplayPort-2",
+            true,
+            true,
+            "1920x1080",
+        );
         assert_eq!(
             xrandr_args(&p).join(" "),
             "--output DisplayPort-2 --primary --mode 1920x1080 --pos 0x0 \
@@ -192,7 +229,13 @@ DisplayPort-1-3 disconnected (normal left inverted right x axis y axis)
 
     #[test]
     fn no_mirror_turns_others_off() {
-        let p = plan(&parse_xrandr(NIWAISHI), "DisplayPort-2", false, false, "1920x1080");
+        let p = plan(
+            &parse_xrandr(NIWAISHI),
+            "DisplayPort-2",
+            false,
+            false,
+            "1920x1080",
+        );
         assert_eq!(
             xrandr_args(&p).join(" "),
             "--output DisplayPort-2 --primary --mode 1920x1080 --pos 0x0 \
@@ -208,9 +251,23 @@ DisplayPort-2 connected
 HDMI-A-0 connected
    1920x1080     60.00 +
 ";
-        let p = plan(&parse_xrandr(text), "DisplayPort-2", true, false, "1920x1080");
+        let p = plan(
+            &parse_xrandr(text),
+            "DisplayPort-2",
+            true,
+            false,
+            "1920x1080",
+        );
         assert_eq!(p[0], ("DisplayPort-2".into(), Role::Off));
-        assert_eq!(p[1], ("HDMI-A-0".into(), Role::Primary { mode: "1920x1080".into() }));
+        assert_eq!(
+            p[1],
+            (
+                "HDMI-A-0".into(),
+                Role::Primary {
+                    mode: "1920x1080".into()
+                }
+            )
+        );
     }
 
     #[test]
@@ -222,12 +279,32 @@ B connected
    2560x1440     60.00 +
 ";
         let p = plan(&parse_xrandr(text), "B", true, false, "1920x1080");
-        assert_eq!(p[1].1, Role::Primary { mode: "2560x1440".into() });
-        assert_eq!(p[0].1, Role::Mirror { mode: "1280x1024".into(), of: "B".into() });
+        assert_eq!(
+            p[1].1,
+            Role::Primary {
+                mode: "2560x1440".into()
+            }
+        );
+        assert_eq!(
+            p[0].1,
+            Role::Mirror {
+                mode: "1280x1024".into(),
+                of: "B".into()
+            }
+        );
     }
 
     #[test]
     fn nothing_connected_means_no_args() {
-        assert!(xrandr_args(&plan(&parse_xrandr("Screen 0: x\n"), "X", true, false, "1920x1080")).is_empty());
+        assert!(
+            xrandr_args(&plan(
+                &parse_xrandr("Screen 0: x\n"),
+                "X",
+                true,
+                false,
+                "1920x1080"
+            ))
+            .is_empty()
+        );
     }
 }

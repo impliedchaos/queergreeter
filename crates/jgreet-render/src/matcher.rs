@@ -29,8 +29,16 @@ fn means(px: &[Oklab; 8], mask: u8) -> (Oklab, Oklab) {
             nb += 1;
         }
     }
-    let fg_mean = if nf > 0 { fg.scale(1.0 / nf as f32) } else { Oklab::ZERO };
-    let bg_mean = if nb > 0 { bg.scale(1.0 / nb as f32) } else { Oklab::ZERO };
+    let fg_mean = if nf > 0 {
+        fg.scale(1.0 / nf as f32)
+    } else {
+        Oklab::ZERO
+    };
+    let bg_mean = if nb > 0 {
+        bg.scale(1.0 / nb as f32)
+    } else {
+        Oklab::ZERO
+    };
     // Keep the unused colour sane when a partition is one-sided.
     match (nf, nb) {
         (0, _) => (bg_mean, bg_mean),

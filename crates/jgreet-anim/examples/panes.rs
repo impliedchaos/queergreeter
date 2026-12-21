@@ -23,10 +23,9 @@ fn main() -> io::Result<()> {
         .unwrap_or_else(Profile::detect);
     let renderer = Renderer::new(profile);
 
-    // The 4-pane sketch: matrix and doom fire don't exist yet, so those two
-    // slots run plasma and life until they do.
+    // Four corner panes plus fire under the login box.
     let mut rng = Rng::from_time();
-    let mut panes: Vec<Pane> = ["life", "plasma", "plasma", "life"]
+    let mut panes: Vec<Pane> = ["life", "plasma", "plasma", "life", "fire"]
         .iter()
         .map(|n| Pane::new(by_name(n, &mut rng, None).expect("known animation")))
         .collect();
@@ -81,9 +80,17 @@ fn draw(f: &mut Frame, panes: &mut [Pane], renderer: &Renderer) {
     };
     let [tl, bl] = halves(left);
     let [tr, br] = halves(right);
+    let [_, bm] =
+        Layout::vertical([Constraint::Percentage(65), Constraint::Percentage(35)]).areas(middle);
+    let bm = Layout::horizontal([
+        Constraint::Percentage(20),
+        Constraint::Percentage(60),
+        Constraint::Percentage(20),
+    ])
+    .areas::<3>(bm)[1];
 
     let buf = f.buffer_mut();
-    for (pane, rect) in panes.iter_mut().zip([tl, tr, bl, br]) {
+    for (pane, rect) in panes.iter_mut().zip([tl, tr, bl, br, bm]) {
         pane.render(rect, buf, renderer);
     }
 

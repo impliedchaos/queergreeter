@@ -67,7 +67,10 @@ pub fn discover(dirs: &[PathBuf]) -> Vec<Session> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for base in dirs {
-        for (sub, kind) in [("wayland-sessions", Kind::Wayland), ("xsessions", Kind::X11)] {
+        for (sub, kind) in [
+            ("wayland-sessions", Kind::Wayland),
+            ("xsessions", Kind::X11),
+        ] {
             let Ok(entries) = std::fs::read_dir(base.join(sub)) else {
                 continue;
             };
@@ -217,7 +220,11 @@ pub fn pick(sessions: &[Session], remembered: Option<&str>, default: &str) -> us
     remembered
         .and_then(by_id)
         .or_else(|| by_id(default))
-        .or_else(|| sessions.iter().position(|s| s.name.eq_ignore_ascii_case(default)))
+        .or_else(|| {
+            sessions
+                .iter()
+                .position(|s| s.name.eq_ignore_ascii_case(default))
+        })
         .unwrap_or(0)
 }
 
@@ -251,12 +258,42 @@ mod tests {
     #[test]
     fn discovers_sorts_wraps_and_picks() {
         let d = tmpdir("discover");
-        write(&d, "xsessions", "i3.desktop", "[Desktop Entry]\nName=i3\nExec=i3\nType=Application\n");
-        write(&d, "xsessions", "xfce.desktop", "[Desktop Entry]\nName=Xfce Session\nExec=startxfce4\n");
-        write(&d, "xsessions", "gone.desktop", "[Desktop Entry]\nName=Gone\nExec=x\nHidden=true\n");
-        write(&d, "xsessions", "notry.desktop", "[Desktop Entry]\nName=NoTry\nExec=x\nTryExec=/nonexistent/bin\n");
-        write(&d, "wayland-sessions", "i3-startx.desktop", "[Desktop Entry]\nName=i3 (X11)\nExec=startx /usr/bin/i3\n");
-        write(&d, "wayland-sessions", "sway.desktop", "# c\n[Other]\nName=Bad\n[Desktop Entry]\nName=Sway\nExec=sway %F\n");
+        write(
+            &d,
+            "xsessions",
+            "i3.desktop",
+            "[Desktop Entry]\nName=i3\nExec=i3\nType=Application\n",
+        );
+        write(
+            &d,
+            "xsessions",
+            "xfce.desktop",
+            "[Desktop Entry]\nName=Xfce Session\nExec=startxfce4\n",
+        );
+        write(
+            &d,
+            "xsessions",
+            "gone.desktop",
+            "[Desktop Entry]\nName=Gone\nExec=x\nHidden=true\n",
+        );
+        write(
+            &d,
+            "xsessions",
+            "notry.desktop",
+            "[Desktop Entry]\nName=NoTry\nExec=x\nTryExec=/nonexistent/bin\n",
+        );
+        write(
+            &d,
+            "wayland-sessions",
+            "i3-startx.desktop",
+            "[Desktop Entry]\nName=i3 (X11)\nExec=startx /usr/bin/i3\n",
+        );
+        write(
+            &d,
+            "wayland-sessions",
+            "sway.desktop",
+            "# c\n[Other]\nName=Bad\n[Desktop Entry]\nName=Sway\nExec=sway %F\n",
+        );
         write(&d, "wayland-sessions", "readme.txt", "not a session");
 
         let s = discover(&[d.clone(), d.join("missing")]);
@@ -278,13 +315,36 @@ mod tests {
     #[test]
     fn earlier_dirs_win_and_can_mask() {
         let (a, b) = (tmpdir("a"), tmpdir("b"));
-        write(&a, "xsessions", "i3.desktop", "[Desktop Entry]\nName=My i3\nExec=i3 -V\n");
-        write(&b, "xsessions", "i3.desktop", "[Desktop Entry]\nName=i3\nExec=i3\n");
-        write(&a, "xsessions", "xfce.desktop", "[Desktop Entry]\nName=x\nExec=x\nHidden=true\n");
-        write(&b, "xsessions", "xfce.desktop", "[Desktop Entry]\nName=Xfce\nExec=startxfce4\n");
+        write(
+            &a,
+            "xsessions",
+            "i3.desktop",
+            "[Desktop Entry]\nName=My i3\nExec=i3 -V\n",
+        );
+        write(
+            &b,
+            "xsessions",
+            "i3.desktop",
+            "[Desktop Entry]\nName=i3\nExec=i3\n",
+        );
+        write(
+            &a,
+            "xsessions",
+            "xfce.desktop",
+            "[Desktop Entry]\nName=x\nExec=x\nHidden=true\n",
+        );
+        write(
+            &b,
+            "xsessions",
+            "xfce.desktop",
+            "[Desktop Entry]\nName=Xfce\nExec=startxfce4\n",
+        );
         let s = discover(&[a.clone(), b.clone()]);
         assert_eq!(s.len(), 1);
-        assert_eq!((s[0].name.as_str(), s[0].exec.clone()), ("My i3", vec!["i3".into(), "-V".into()]));
+        assert_eq!(
+            (s[0].name.as_str(), s[0].exec.clone()),
+            ("My i3", vec!["i3".into(), "-V".into()])
+        );
         let _ = std::fs::remove_dir_all(&a);
         let _ = std::fs::remove_dir_all(&b);
     }

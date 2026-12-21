@@ -95,7 +95,13 @@ fn print_xrandr_plan(cfg: &config::Config, warnings: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
     let d = &cfg.display;
-    let plan = display::plan(&display::parse_xrandr(&query), &d.primary, d.mirror, d.span, &d.mode);
+    let plan = display::plan(
+        &display::parse_xrandr(&query),
+        &d.primary,
+        d.mirror,
+        d.span,
+        &d.mode,
+    );
     for (name, role) in &plan {
         eprintln!("jojessgreet: {name}: {role:?}");
     }
@@ -132,5 +138,9 @@ fn print_check(cfg: &config::Config, warnings: &[String], list: &[sessions::Sess
     if list.is_empty() {
         println!("  (none found: check XDG_DATA_DIRS)");
     }
-    if warnings.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    if warnings.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }

@@ -89,12 +89,20 @@ impl Renderer {
 
 /// Pure black maps to the terminal's default background, so panes blend in.
 fn rgb_color(c: Rgb) -> Color {
-    if c.is_black() { Color::Reset } else { Color::Rgb(c.r, c.g, c.b) }
+    if c.is_black() {
+        Color::Reset
+    } else {
+        Color::Rgb(c.r, c.g, c.b)
+    }
 }
 
 fn indexed_color(i: u8) -> Color {
     // Index 16 is the cube's black.
-    if i == 16 { Color::Reset } else { Color::Indexed(i) }
+    if i == 16 {
+        Color::Reset
+    } else {
+        Color::Indexed(i)
+    }
 }
 
 /// Named colours emit the classic SGR 30-37/90-97 codes the console knows.

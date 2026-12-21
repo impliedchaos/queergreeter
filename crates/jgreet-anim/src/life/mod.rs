@@ -63,12 +63,18 @@ impl Life {
     }
 
     fn random_splat(&mut self) {
-        let (x, y) = (self.rng.below(self.grid.width), self.rng.below(self.grid.height));
+        let (x, y) = (
+            self.rng.below(self.grid.width),
+            self.rng.below(self.grid.height),
+        );
         self.grid.splat(&mut self.rng, x, y, tune::SPLAT_DENSITY);
     }
 
     fn random_pentomino(&mut self) {
-        let (x, y) = (self.rng.below(self.grid.width), self.rng.below(self.grid.height));
+        let (x, y) = (
+            self.rng.below(self.grid.width),
+            self.rng.below(self.grid.height),
+        );
         self.grid.pentomino(&mut self.rng, x, y);
     }
 
@@ -78,7 +84,11 @@ impl Life {
         let (h, s, v) = if age > 0 {
             let ripe = (age as f64 / tune::RIPEN).min(1.0);
             let old = age as f64 / tune::MAX_AGE as f64;
-            (base + tune::HUE_AGE * age as f64, 0.3 + 0.6 * ripe, 1.0 - 0.4 * old)
+            (
+                base + tune::HUE_AGE * age as f64,
+                0.3 + 0.6 * ripe,
+                1.0 - 0.4 * old,
+            )
         } else {
             let ghost = self.grid.ghost(x, y) as f64 * tune::GHOST_BRIGHTNESS;
             if ghost < 0.03 {
@@ -129,7 +139,8 @@ impl Animation for Life {
         for _ in 0..steps {
             self.grid.step(tune::MAX_AGE);
         }
-        self.grid.fade_ghosts((-dt / tune::GHOST_DECAY).exp() as f32);
+        self.grid
+            .fade_ghosts((-dt / tune::GHOST_DECAY).exp() as f32);
         self.hue = (self.hue + tune::HUE_DRIFT * dt).rem_euclid(1.0);
     }
 

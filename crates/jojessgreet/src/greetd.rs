@@ -35,7 +35,10 @@ pub enum ToGreetd {
 #[derive(Debug, PartialEq, Eq)]
 pub enum FromGreetd {
     /// A question to answer; `secret` means don't echo it.
-    Prompt { text: String, secret: bool },
+    Prompt {
+        text: String,
+        secret: bool,
+    },
     /// Informational or error text from PAM, already acknowledged.
     Info(String),
     PamError(String),
@@ -107,27 +110,29 @@ impl Transport for Mock {
                 self.stage = 0;
                 secret("Password:")
             }
-            Request::PostAuthMessageResponse { response } => match (self.stage, response.as_deref()) {
-                (1, _) => {
-                    self.stage = 0;
-                    secret("Password (for real this time):")
-                }
-                (_, Some("mock")) => Response::Success,
-                (_, Some("info")) => {
-                    self.stage = 1;
-                    Response::AuthMessage {
-                        auth_message_type: AuthMessageType::Info,
-                        auth_message: "mock: here's an info message".into(),
+            Request::PostAuthMessageResponse { response } => {
+                match (self.stage, response.as_deref()) {
+                    (1, _) => {
+                        self.stage = 0;
+                        secret("Password (for real this time):")
+                    }
+                    (_, Some("mock")) => Response::Success,
+                    (_, Some("info")) => {
+                        self.stage = 1;
+                        Response::AuthMessage {
+                            auth_message_type: AuthMessageType::Info,
+                            auth_message: "mock: here's an info message".into(),
+                        }
+                    }
+                    _ => {
+                        thread::sleep(Duration::from_millis(800));
+                        Response::Error {
+                            error_type: ErrorType::AuthError,
+                            description: "mock: wrong password (it's 'mock')".into(),
+                        }
                     }
                 }
-                _ => {
-                    thread::sleep(Duration::from_millis(800));
-                    Response::Error {
-                        error_type: ErrorType::AuthError,
-                        description: "mock: wrong password (it's 'mock')".into(),
-                    }
-                }
-            },
+            }
             Request::StartSession { .. } => Response::Success,
             Request::CancelSession => {
                 self.user = None;
@@ -208,7 +213,9 @@ fn conversation(t: &mut dyn Transport, mut req: Request) -> Vec<FromGreetd> {
                     AuthMessageType::Visible => (false, None),
                     AuthMessageType::Secret => (true, None),
                     AuthMessageType::Info => (false, Some(FromGreetd::Info(auth_message.clone()))),
-                    AuthMessageType::Error => (false, Some(FromGreetd::PamError(auth_message.clone()))),
+                    AuthMessageType::Error => {
+                        (false, Some(FromGreetd::PamError(auth_message.clone())))
+                    }
                 };
                 match note {
                     // Info/error: show it, acknowledge it, keep going.
@@ -263,11 +270,20 @@ mod tests {
         let mut m = Mock::default();
         assert_eq!(
             handle(&mut m, ToGreetd::Login("jojess".into())),
-            [FromGreetd::Prompt { text: "Password:".into(), secret: true }]
+            [FromGreetd::Prompt {
+                text: "Password:".into(),
+                secret: true
+            }]
         );
         assert_eq!(handle(&mut m, answer("mock")), [FromGreetd::LoggedIn]);
         assert_eq!(
-            handle(&mut m, ToGreetd::Start { cmd: vec!["i3".into()], env: vec![] }),
+            handle(
+                &mut m,
+                ToGreetd::Start {
+                    cmd: vec!["i3".into()],
+                    env: vec![]
+                }
+            ),
             [FromGreetd::Started]
         );
     }
@@ -280,7 +296,10 @@ mod tests {
             handle(&mut m, answer("info")),
             [
                 FromGreetd::Info("mock: here's an info message".into()),
-                FromGreetd::Prompt { text: "Password (for real this time):".into(), secret: true },
+                FromGreetd::Prompt {
+                    text: "Password (for real this time):".into(),
+                    secret: true
+                },
             ]
         );
         assert_eq!(handle(&mut m, answer("mock")), [FromGreetd::LoggedIn]);
@@ -310,7 +329,10 @@ mod tests {
             b.write_all(&reply).unwrap();
         });
         let mut s = Socket(a);
-        assert_eq!(handle(&mut s, ToGreetd::Login("jojess".into())), [FromGreetd::LoggedIn]);
+        assert_eq!(
+            handle(&mut s, ToGreetd::Login("jojess".into())),
+            [FromGreetd::LoggedIn]
+        );
         server.join().unwrap();
     }
 }

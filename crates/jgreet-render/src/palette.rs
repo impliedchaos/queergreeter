@@ -71,7 +71,10 @@ fn xterm256_rgb() -> Vec<Rgb> {
 }
 
 impl Palette {
-    fn from_rgb(colors: impl IntoIterator<Item = Rgb>, usable: impl IntoIterator<Item = u8>) -> Self {
+    fn from_rgb(
+        colors: impl IntoIterator<Item = Rgb>,
+        usable: impl IntoIterator<Item = u8>,
+    ) -> Self {
         let lab: Vec<Oklab> = colors.into_iter().map(Oklab::from_rgb).collect();
         let usable: Vec<u8> = usable
             .into_iter()
@@ -133,6 +136,9 @@ mod tests {
     fn console8_has_no_bright() {
         let p = Palette::console8();
         assert!(p.nearest(Oklab::from_rgb(Rgb::new(255, 255, 255))) < 8);
-        assert_eq!(Palette::console16().nearest(Oklab::from_rgb(Rgb::new(255, 255, 255))), 15);
+        assert_eq!(
+            Palette::console16().nearest(Oklab::from_rgb(Rgb::new(255, 255, 255))),
+            15
+        );
     }
 }

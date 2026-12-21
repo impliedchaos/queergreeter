@@ -89,8 +89,11 @@ impl App {
                 .collect()
         };
         let user = remember.last_user().unwrap_or_default();
-        let remembered = (!user.is_empty()).then(|| remember.session_for(&user)).flatten();
-        let selected = crate::sessions::pick(&sessions, remembered.as_deref(), &cfg.default_session);
+        let remembered = (!user.is_empty())
+            .then(|| remember.session_for(&user))
+            .flatten();
+        let selected =
+            crate::sessions::pick(&sessions, remembered.as_deref(), &cfg.default_session);
         let mut app = App {
             renderer: Renderer::new(cfg.profile()),
             hostname: hostname(),
@@ -190,7 +193,8 @@ impl App {
         if !self.session_touched
             && let Some(id) = self.remember.session_for(&self.user)
         {
-            self.selected = crate::sessions::pick(&self.sessions, Some(&id), &self.cfg.default_session);
+            self.selected =
+                crate::sessions::pick(&self.sessions, Some(&id), &self.cfg.default_session);
         }
         self.stage = Stage::Waiting;
         let user = self.user.clone();
@@ -386,7 +390,10 @@ impl App {
             lines.push(Line::styled(text.clone(), Style::new().fg(*color)));
         }
         let title = format!(" {} ", self.hostname);
-        f.render_widget(Paragraph::new(lines).block(Block::bordered().title(title)), rect);
+        f.render_widget(
+            Paragraph::new(lines).block(Block::bordered().title(title)),
+            rect,
+        );
     }
 }
 

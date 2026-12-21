@@ -5,6 +5,7 @@
 //! Animations are decoration: they never see keystroke contents, only that a
 //! key was pressed ([`Poke`]).
 
+pub mod fire;
 pub mod life;
 pub mod plasma;
 pub mod rng;
@@ -13,6 +14,7 @@ use jgreet_render::{GlyphSet, Pixels, Renderer, Rgb};
 use ratatui_core::buffer::Buffer;
 use ratatui_core::layout::Rect;
 
+pub use fire::Fire;
 pub use life::Life;
 pub use plasma::Plasma;
 pub use rng::Rng;
@@ -45,6 +47,7 @@ pub trait Animation: Send {
 pub fn by_name(name: &str, rng: &mut Rng, glyphs: Option<GlyphSet>) -> Option<Box<dyn Animation>> {
     Some(match name {
         "life" => Box::new(Life::new(rng.fork())),
+        "fire" => Box::new(Fire::new(rng.fork())),
         "plasma" => Box::new(Plasma::new(glyphs.unwrap_or(GlyphSet::Blocks))),
         _ => return None,
     })
@@ -104,7 +107,11 @@ mod tests {
         let mut rng = Rng::new(3);
         for name in ["life", "plasma"] {
             let mut pane = Pane::new(by_name(name, &mut rng, None).unwrap());
-            for area in [Rect::new(0, 0, 10, 5), Rect::new(2, 1, 0, 0), Rect::new(5, 5, 30, 12)] {
+            for area in [
+                Rect::new(0, 0, 10, 5),
+                Rect::new(2, 1, 0, 0),
+                Rect::new(5, 5, 30, 12),
+            ] {
                 let mut buf = Buffer::empty(Rect::new(0, 0, 40, 20));
                 pane.step(0.03);
                 pane.poke(Poke::Key);

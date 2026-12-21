@@ -29,5 +29,6 @@ Display paths, all launched by greetd:
 
 ## Graphics
 - [ ] GIF/still-image panes via an offline pre-render tool (see docs/PANES.md)
-- [ ] matrix + doom fire animations for the bottom pane slots
+- [x] doom fire (`anim = "fire"`)
+- [ ] matrix animation
 - [ ] password length hiding option (currently one dot per character)

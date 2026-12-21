@@ -39,11 +39,19 @@ impl Grid {
     }
 
     pub fn age(&self, x: usize, y: usize) -> u16 {
-        if self.is_empty() { 0 } else { self.age[self.idx(x, y)] }
+        if self.is_empty() {
+            0
+        } else {
+            self.age[self.idx(x, y)]
+        }
     }
 
     pub fn ghost(&self, x: usize, y: usize) -> f32 {
-        if self.is_empty() { 0.0 } else { self.ghost[self.idx(x, y)] }
+        if self.is_empty() {
+            0.0
+        } else {
+            self.ghost[self.idx(x, y)]
+        }
     }
 
     /// Brings (x, y) to life; coordinates wrap.

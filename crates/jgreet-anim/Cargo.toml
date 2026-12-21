@@ -1,6 +1,6 @@
 [package]
 name = "jgreet-anim"
-description = "Animations for jojessgreet's panes (life, plasma, ...)"
+description = "Animations for jojessgreet's panes (life, plasma, fire, ...)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

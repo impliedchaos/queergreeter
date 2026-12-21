@@ -108,8 +108,9 @@ impl Default for Config {
             panes: vec![
                 PaneConfig::new("life", 10, 10, 25, 25),
                 PaneConfig::new("plasma", 70, 10, 25, 25),
-                PaneConfig::new("plasma", 10, 40, 25, 25),
-                PaneConfig::new("life", 70, 40, 25, 25),
+                PaneConfig::new("plasma", 10, 65, 25, 25),
+                PaneConfig::new("life", 70, 65, 25, 25),
+                PaneConfig::new("fire", 37, 65, 26, 25),
             ],
         }
     }
@@ -123,7 +124,10 @@ impl Config {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Config::default(), vec![]),
             Err(e) => (
                 Config::default(),
-                vec![format!("can't read {}: {e}; using defaults", path.display())],
+                vec![format!(
+                    "can't read {}: {e}; using defaults",
+                    path.display()
+                )],
             ),
         }
     }
@@ -133,7 +137,10 @@ impl Config {
             Ok(c) => c,
             Err(e) => {
                 let first = e.to_string().lines().next().unwrap_or_default().to_string();
-                return (Config::default(), vec![format!("config error: {first}; using defaults")]);
+                return (
+                    Config::default(),
+                    vec![format!("config error: {first}; using defaults")],
+                );
             }
         };
         let mut warnings = Vec::new();
@@ -151,11 +158,14 @@ impl Config {
             w.parse::<u16>().is_ok_and(|w| w > 0) && h.parse::<u16>().is_ok_and(|h| h > 0)
         });
         if !ok_mode {
-            warnings.push(format!("bad display.mode {:?}; using 1920x1080", cfg.display.mode));
+            warnings.push(format!(
+                "bad display.mode {:?}; using 1920x1080",
+                cfg.display.mode
+            ));
             cfg.display.mode = DisplayConfig::default().mode;
         }
         cfg.panes.retain(|p| {
-            let ok_anim = matches!(p.anim.as_str(), "life" | "plasma");
+            let ok_anim = matches!(p.anim.as_str(), "life" | "plasma" | "fire");
             let ok_glyphs = p
                 .glyphs
                 .as_deref()
@@ -181,7 +191,8 @@ impl Config {
     }
 
     pub fn profile(&self) -> jgreet_render::Profile {
-        jgreet_render::Profile::from_name(&self.profile).unwrap_or_else(jgreet_render::Profile::detect)
+        jgreet_render::Profile::from_name(&self.profile)
+            .unwrap_or_else(jgreet_render::Profile::detect)
     }
 }
 
@@ -200,7 +211,7 @@ mod tests {
         let (cfg, warnings) = Config::parse(text);
         assert!(warnings.is_empty(), "{warnings:?}");
         assert_eq!(cfg.default_session, "i3");
-        assert_eq!(cfg.panes.len(), 4);
+        assert_eq!(cfg.panes.len(), 5);
     }
 
     #[test]

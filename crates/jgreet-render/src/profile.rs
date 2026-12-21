@@ -57,16 +57,31 @@ mod tests {
 
     #[test]
     fn detection() {
-        assert_eq!(Profile::detect_from(Some("linux"), Some("truecolor")), Profile::Console16);
-        assert_eq!(Profile::detect_from(Some("alacritty"), None), Profile::Truecolor);
-        assert_eq!(Profile::detect_from(Some("xterm-256color"), Some("truecolor")), Profile::Truecolor);
-        assert_eq!(Profile::detect_from(Some("xterm-256color"), None), Profile::Indexed256);
+        assert_eq!(
+            Profile::detect_from(Some("linux"), Some("truecolor")),
+            Profile::Console16
+        );
+        assert_eq!(
+            Profile::detect_from(Some("alacritty"), None),
+            Profile::Truecolor
+        );
+        assert_eq!(
+            Profile::detect_from(Some("xterm-256color"), Some("truecolor")),
+            Profile::Truecolor
+        );
+        assert_eq!(
+            Profile::detect_from(Some("xterm-256color"), None),
+            Profile::Indexed256
+        );
         assert_eq!(Profile::detect_from(None, None), Profile::Indexed256);
     }
 
     #[test]
     fn console_forces_console_glyphs() {
         assert_eq!(Profile::Console16.glyphs(GlyphSet::All), GlyphSet::Console);
-        assert_eq!(Profile::Truecolor.glyphs(GlyphSet::Braille), GlyphSet::Braille);
+        assert_eq!(
+            Profile::Truecolor.glyphs(GlyphSet::Braille),
+            GlyphSet::Braille
+        );
     }
 }
