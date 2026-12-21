@@ -5,6 +5,8 @@
 #   ./install.sh --dry-run       show what would happen, change nothing
 #   ./install.sh --with-config   also copy sample.config.toml to
 #                                /etc/jojessgreet/config.toml if there is none
+#   ./install.sh --update-config replace /etc/jojessgreet/config.toml with
+#                                sample.config.toml (old one backed up first)
 #   ./install.sh --no-build      use the existing target/release binaries
 #   ./install.sh --uninstall [--purge]
 #                                remove /opt/jojessgreet (--purge: also the
@@ -16,8 +18,12 @@
 # `file = "<name>"`. Same name in both: /etc wins. JGREET_CLIP_MAX=N sets the
 # size (default 240).
 #
+# The installed greeter reads ONLY /etc/jojessgreet/config.toml (or its
+# built-in defaults if there is none), never sample.config.toml; the end of
+# the run says whether /etc matches the sample.
+#
 # Refuses to install if the config in effect (/etc/jojessgreet/config.toml,
-# or sample.config.toml with --with-config) has warnings, e.g. not exactly
+# or sample.config.toml with --with-config / --update-config) has warnings, e.g. not exactly
 # one pane with anim = "login".
 #
 # Never edits /etc/greetd: it prints the [default_session] lines to use.
@@ -33,15 +39,16 @@ ROOT=$(cd "$(dirname "$0")" && pwd)
 BIN="$ROOT/target/release/jojessgreet"
 PRERENDER="$ROOT/target/release/jgreet-prerender"
 
-dry=; with_config=; build=1; uninstall=; purge=
+dry=; with_config=; update_config=; build=1; uninstall=; purge=
 for a in "$@"; do
     case "$a" in
         --dry-run) dry=1 ;;
         --with-config) with_config=1 ;;
+        --update-config) update_config=1 ;;
         --no-build) build= ;;
         --uninstall) uninstall=1 ;;
         --purge) purge=1 ;;
-        -h | --help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "install.sh: unknown option $a (try --help)" >&2; exit 2 ;;
     esac
 done
@@ -154,7 +161,9 @@ done
 # anim = "login" pane (the greeter would limp on with a default; install
 # refuses). No config file at all = built-in defaults, which are fine.
 lint=
-if [ -e "$ETC/config.toml" ]; then
+if [ -n "$update_config" ]; then
+    lint="$ROOT/sample.config.toml"
+elif [ -e "$ETC/config.toml" ]; then
     lint="$ETC/config.toml"
 elif [ -n "$with_config" ]; then
     lint="$ROOT/sample.config.toml"
@@ -182,7 +191,19 @@ say "cache $CACHE (owner $user, 0750)"
 as_root install -d -m 750 -o "$user" -g "$group" "$CACHE"
 
 as_root install -d -m 755 "$ETC"
-if [ -e "$ETC/config.toml" ]; then
+if [ -n "$update_config" ]; then
+    if [ -e "$ETC/config.toml" ] && cmp -s "$ROOT/sample.config.toml" "$ETC/config.toml"; then
+        say "$ETC/config.toml already matches sample.config.toml"
+    else
+        if [ -e "$ETC/config.toml" ]; then
+            backup="$ETC/config.toml.bak-$(date +%Y%m%d-%H%M%S)"
+            say "backing up $ETC/config.toml -> $backup"
+            as_root cp -p "$ETC/config.toml" "$backup"
+        fi
+        say "staging sample.config.toml as $ETC/config.toml"
+        as_root install -m 644 "$ROOT/sample.config.toml" "$ETC/config.toml"
+    fi
+elif [ -e "$ETC/config.toml" ]; then
     say "keeping your $ETC/config.toml"
 elif [ -n "$with_config" ]; then
     as_root install -m 644 "$ROOT/sample.config.toml" "$ETC/config.toml"
@@ -259,4 +280,25 @@ See "Switching to greetd" in README.md for going back and recovery.
 EOF
 if [ -r "$GREETD_CONF" ]; then
     say "current: $(grep -E '^[[:space:]]*command[[:space:]]*=' "$GREETD_CONF" | head -n 1)"
+fi
+
+# Last word: which config the greeter will read, and how to update it.
+# (sample.config.toml here is never read by the installed greeter.)
+echo >&2
+if [ -n "$update_config" ]; then
+    if [ -n "$dry" ]; then
+        say "config: --update-config would make $ETC/config.toml the sample."
+    else
+        say "config: $ETC/config.toml is now the sample."
+    fi
+elif [ -e "$ETC/config.toml" ] && cmp -s "$ROOT/sample.config.toml" "$ETC/config.toml"; then
+    say "config: $ETC/config.toml matches sample.config.toml."
+elif [ -e "$ETC/config.toml" ]; then
+    say "config: the greeter reads $ETC/config.toml, which DIFFERS from"
+    echo "  sample.config.toml. Edits to the sample don't reach the login screen." >&2
+    echo "  To use the sample there:  ./install.sh --update-config   (backs up the old one)" >&2
+    echo "  To see the difference:    diff $ETC/config.toml sample.config.toml" >&2
+else
+    say "config: no $ETC/config.toml, so the greeter uses its BUILT-IN defaults,"
+    echo "  not sample.config.toml. To use the sample:  ./install.sh --update-config" >&2
 fi
