@@ -1,0 +1,153 @@
+# jojessgreet
+
+A [greetd](https://sr.ht/~kennylevinsen/greetd/) greeter with animated
+cell-graphics panes: Game of Life and plasma drawn in coloured unicode
+blocks and braille around a login box, termimg-style. Runs on the bare Linux
+console, in X11, or under Wayland (cage).
+
+Personal project, GPL-3.0-or-later. Not published anywhere.
+
+```
+ ┌────────────┐                                      ┌────────────┐
+ │ ▀▄█ ▄▀ ▄   │      ┌ niwaishi ───────────────┐     │ ░▒▓█▓▒░▒▓  │
+ │  ▄▀▀ █▄    │      │user     jojess          │     │ ▓█▓▒░░▒▓█  │
+ └────────────┘      │Password: ••••••▏        │     └────────────┘
+ ┌────────────┐      │                         │     ┌────────────┐
+ │ ░▒▓█▓▒░▒▓  │      │session  ◂ i3 · x11 ▸    │     │ ▀▄█ ▄▀ ▄   │
+ │ ▓█▓▒░░▒▓█  │      └─────────────────────────┘     │  ▄▀▀ █▄    │
+ └────────────┘                                      └────────────┘
+   life (top-left, bottom-right) · plasma (top-right, bottom-left)
+```
+
+## Status
+
+- Works end to end in `--mock` mode (fake greetd) in a terminal, on the
+  bare console, under X11 and under cage/Xwayland.
+- **Not yet run under real greetd.** The greetd changeover is on hold.
+- No `install.sh` yet (see [TODO.md](TODO.md)).
+
+## Features
+
+- **Panes:** configurable rectangles (percent of the screen), each running an
+  animation (`life`, `plasma`), with optional borders. They may sit under the
+  login box.
+- **Cell graphics:** animations draw into a 2×4 sub-pixel canvas; each cell
+  gets the best glyph and colour pair (Oklab matching, from termimg).
+- **Colour profiles:** 24-bit (alacritty), 256, and the Linux console
+  (16 colours, block glyphs only), detected from `TERM`/`COLORTERM`.
+- **Sessions:** X11 and Wayland `.desktop` files from the XDG data dirs,
+  sorted, X sessions wrapped in `startx /usr/bin/env`, default `i3`, last
+  user and last session per user remembered.
+- **Logins:** multi-step PAM (info/error messages acknowledged), passwords
+  wiped from memory after sending and never logged, greetd on its own thread
+  so animations never freeze.
+- **Monitors (X11):** mirror to every display at 1080p (default), primary
+  only, or span across displays, from `[display]` in the config.
+- **Never locks you out:** a broken config falls back to defaults with an
+  on-screen warning; the greeter must not panic.
+
+## Layout
+
+```
+crates/
+  jgreet-render/   cell graphics: Oklab, palettes, glyph sets, matcher
+  jgreet-anim/     Animation trait, panes, life, plasma (+ examples/panes.rs)
+  jojessgreet/     the greeter: config, sessions, greetd, remember, UI, display
+contrib/           X11 launch: x11-session.sh, i3-greeter.conf (kiosk i3)
+scripts/           test launchers (mock mode)
+docs/              PANES.md, PACKAGES.md
+sample.config.toml commented config; install as /etc/jojessgreet/config.toml
+```
+
+## Build
+
+```sh
+cargo build --release          # target/release/jojessgreet
+cargo test --workspace
+```
+
+Needs a stable Rust toolchain (`rustup default stable`, as your user; don't
+build with sudo).
+
+## Try it
+
+All test scripts run the greeter in mock mode (password `mock`) with a
+throwaway config in `/tmp`. Run them as yourself; they use sudo where needed
+and switch back to your VT afterwards.
+
+| Script | What |
+|---|---|
+| `scripts/testinterm.sh` | in the current terminal |
+| `scripts/testtty.sh` | bare console on VT 5 |
+| `scripts/testx11.sh` | own X server + kiosk i3 + alacritty on VT 3, mirrored |
+| `scripts/testwayland.sh [--xwayland]` | cage + alacritty on VT 4, one monitor |
+
+Knobs: `JGREET_VT=N`, `JGREET_PROFILE=console|256|truecolor`,
+`JGREET_NOBUILD=1`; more in each script's header.
+
+Keys: type a username, Enter, password, Enter. ←/→ (or F2/F3) change
+session, Esc goes back, Ctrl-C quits (mock only).
+
+Other useful commands:
+
+```sh
+jojessgreet --check                     # config warnings, sessions, exact commands
+xrandr --query | jojessgreet --xrandr-plan   # monitor plan from [display]
+cargo run --release -p jgreet-anim --example panes   # animations only
+```
+
+## Configuration
+
+`/etc/jojessgreet/config.toml`; every key is optional. See
+[sample.config.toml](sample.config.toml) for all of them:
+
+```toml
+default_session = "i3"
+hide_sessions = ["lightdm-xsession"]
+x_wrapper = "startx /usr/bin/env"
+profile = "auto"          # auto | truecolor | 256 | console
+fps = 30                  # 0 = animations off
+cache_dir = "/var/cache/jojessgreet"
+
+[display]                 # X11 path
+primary = "DisplayPort-2" # xrandr name (the kernel calls it DP-3)
+mirror = true
+span = false
+mode = "1920x1080"
+
+[[pane]]
+anim = "life"             # life | plasma
+x = 10
+y = 10
+w = 25
+h = 25
+glyphs = "blocks"         # optional: console | blocks | braille | all
+border = true             # optional
+```
+
+## Display paths
+
+All are launched by greetd; greetd is required (it does PAM, logind
+sessions, VT ownership and privilege drop).
+
+- **TTY:** `jojessgreet` straight on greetd's VT.
+- **X11:** `xinit contrib/x11-session.sh`: xrandr from `[display]`, a kiosk i3
+  (no bar, no key bindings), alacritty running the greeter. Mirrors displays.
+- **Wayland / XWayland:** cage + alacritty; one monitor (cage can't mirror),
+  picked with `wlr-randr`.
+
+Packages per path: [docs/PACKAGES.md](docs/PACKAGES.md).
+
+## Docs
+
+- [docs/PANES.md](docs/PANES.md): what panes can show, glyph sets, colour
+  profiles, how to write an animation.
+- [docs/PACKAGES.md](docs/PACKAGES.md): required/recommended packages.
+- [TODO.md](TODO.md): install, launch modes, graphics plans.
+
+## Credits
+
+- Cell matching, Oklab and palettes: termimg.
+- Game of Life grid and plasma shader: gayncmpcpp (`rust/vendor/fifo`).
+- Greeter ideas (IPC flow, Animation trait, X session wrapping): tuigreet
+  (GPL-3.0) and disgreet (Apache-2.0).
