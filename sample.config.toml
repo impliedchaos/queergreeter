@@ -24,8 +24,11 @@ fps = 30
 # greeter user (_greetd).
 cache_dir = "/var/cache/jojessgreet"
 
-# Monitors, when running under a compositor (cage/weston + alacritty).
+# Monitors, for the X11 launch path (contrib/x11-session.sh).
 [display]
+# Main display, by xrandr name. xrandr counts from 0, the kernel from 1:
+# xrandr DisplayPort-2 is the kernel's DP-3. Check with `xrandr --query`.
+primary = "DisplayPort-2"
 # Same picture on every connected display. false = only the primary display.
 mirror = true
 # Wanted mode. Displays that lack it are turned off if at least one has it;
@@ -40,28 +43,28 @@ mode = "1920x1080"
 
 [[pane]]
 anim = "life"
-x = 0
-y = 0
+x = 10
+y = 10
 w = 25
-h = 50
+h = 25
 
 [[pane]]
 anim = "plasma"
-x = 75
-y = 0
+x = 70
+y = 10
 w = 25
-h = 50
+h = 25
 
 [[pane]]
 anim = "plasma"
-x = 0
-y = 50
+x = 10
+y = 40
 w = 25
-h = 50
+h = 25
 
 [[pane]]
 anim = "life"
-x = 75
-y = 50
+x = 70
+y = 40
 w = 25
-h = 50
+h = 25
