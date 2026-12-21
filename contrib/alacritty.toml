@@ -1,0 +1,24 @@
+# alacritty config for the greeter: fullscreen, no padding or decorations,
+# nothing that launches programs, nothing that talks to the outside.
+# Installed as /opt/jojessgreet/share/alacritty.toml.
+
+[general]
+live_config_reload = false
+ipc_socket = false
+
+[window]
+startup_mode = "Fullscreen"
+decorations = "None"
+padding = { x = 0, y = 0 }
+dynamic_padding = false
+
+[font]
+size = 14.0
+
+[terminal]
+osc52 = "Disabled"
+
+# No clickable URLs / hint launchers (they would run programs as the greeter
+# user).
+[hints]
+enabled = []

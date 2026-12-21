@@ -1,0 +1,11 @@
+#!/bin/sh
+# greetd entry point for the X11 path:
+#   [default_session]
+#   command = "/opt/jojessgreet/bin/jojessgreet-x11"
+# Starts the greeter's own X server on greetd's VT (rootless Xorg via logind),
+# on the first free display from :1, so a session's :0 is never in the way.
+set -eu
+SHARE=${JGREET_SHARE:-/opt/jojessgreet/share}
+d=1
+while [ -e "/tmp/.X11-unix/X$d" ] || [ -e "/tmp/.X$d-lock" ]; do d=$((d + 1)); done
+exec xinit "$SHARE/x11-session.sh" -- ":$d" "vt${XDG_VTNR:-7}" -keeptty -nolisten tcp -noreset

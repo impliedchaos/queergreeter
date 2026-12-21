@@ -1,14 +1,17 @@
 # TODO
 
 ## Install
-- [ ] `install.sh`: install to **/opt/jojessgreet**, config in **/etc/jojessgreet**
-  - /opt/jojessgreet/bin/jojessgreet
-  - /opt/jojessgreet/share/ (x11-session.sh, i3-greeter.conf, alacritty config)
-  - /etc/jojessgreet/config.toml (from sample.config.toml; never overwrite an existing one)
-  - /var/cache/jojessgreet owned by the greeter user (`_greetd`), 0750
-  - uninstall path; never touch /etc/greetd without asking
-  - requires greetd; per-path packages in docs/PACKAGES.md (keep in sync)
-- [ ] alacritty config for the greeter (font size, no padding/decorations)
+- [x] `install.sh` (--dry-run, --with-config, --no-build, --uninstall [--purge])
+  - /opt/jojessgreet/bin: jojessgreet, jojessgreet-x11, jojessgreet-cage
+  - /opt/jojessgreet/share: x11-session.sh, cage-session.sh, i3-greeter.conf,
+    alacritty.toml, sample.config.toml, doc/
+  - /etc/jojessgreet/config.toml only with --with-config, never overwritten
+  - /var/cache/jojessgreet owned by greetd's user, 0750
+  - never edits /etc/greetd; prints the [default_session] lines; uninstall
+    refuses while greetd still points at /opt/jojessgreet
+- [x] alacritty config for the greeter (contrib/alacritty.toml)
+- [ ] first real install + greetd run (check TERM on the TTY path, rootless
+  Xorg as _greetd, cage seat via logind)
 
 ## Launch modes
 jojessgreet is a **greetd greeter only**: greetd is a required dependency

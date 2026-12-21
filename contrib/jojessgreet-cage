@@ -1,0 +1,16 @@
+#!/bin/sh
+# greetd entry point for the Wayland and XWayland paths:
+#   [default_session]
+#   command = "/opt/jojessgreet/bin/jojessgreet-cage"             # Wayland
+#   command = "/opt/jojessgreet/bin/jojessgreet-cage --xwayland"  # XWayland
+# Pick a monitor with e.g. "env JGREET_OUTPUT=DP-3 /opt/.../jojessgreet-cage".
+# cage gets its seat from logind (greetd made the session).
+set -eu
+SHARE=${JGREET_SHARE:-/opt/jojessgreet/share}
+case "${1:-}" in
+    --xwayland) export JGREET_XWAYLAND=1 ;;
+    "") ;;
+    *) echo "usage: ${0##*/} [--xwayland]" >&2; exit 2 ;;
+esac
+# -s: allow VT switching. Start spanning everything; cage-session.sh picks.
+exec cage -s -m extend -- "$SHARE/cage-session.sh"

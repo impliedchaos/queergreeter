@@ -1,0 +1,187 @@
+#!/bin/sh
+# Install jojessgreet to /opt/jojessgreet (config: /etc/jojessgreet).
+#
+#   ./install.sh                 build (as you), then install with sudo
+#   ./install.sh --dry-run       show what would happen, change nothing
+#   ./install.sh --with-config   also copy sample.config.toml to
+#                                /etc/jojessgreet/config.toml if there is none
+#   ./install.sh --no-build      use the existing target/release binary
+#   ./install.sh --uninstall [--purge]
+#                                remove /opt/jojessgreet (--purge: also the
+#                                cache); /etc/jojessgreet is always kept
+#
+# Never edits /etc/greetd: it prints the [default_session] lines to use.
+# Packages per display path: docs/PACKAGES.md (keep the checks below in sync).
+set -eu
+
+PREFIX=/opt/jojessgreet
+ETC=/etc/jojessgreet
+CACHE=/var/cache/jojessgreet
+GREETD_CONF=/etc/greetd/config.toml
+MARKER="$PREFIX/.installed-by-jojessgreet"
+ROOT=$(cd "$(dirname "$0")" && pwd)
+BIN="$ROOT/target/release/jojessgreet"
+
+dry=; with_config=; build=1; uninstall=; purge=
+for a in "$@"; do
+    case "$a" in
+        --dry-run) dry=1 ;;
+        --with-config) with_config=1 ;;
+        --no-build) build= ;;
+        --uninstall) uninstall=1 ;;
+        --purge) purge=1 ;;
+        -h | --help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "install.sh: unknown option $a (try --help)" >&2; exit 2 ;;
+    esac
+done
+[ -z "$purge" ] || [ -n "$uninstall" ] || { echo "install.sh: --purge goes with --uninstall" >&2; exit 2; }
+
+say() { echo "install.sh: $*" >&2; }
+die() { say "$*"; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# as_root CMD...: run CMD as root (sudo unless we are root), or just print it.
+as_root() {
+    if [ -n "$dry" ]; then
+        printf '  would run:'; printf ' %s' "$@"; echo
+    elif [ "$(id -u)" -eq 0 ]; then
+        "$@"
+    else
+        sudo "$@"
+    fi
+}
+
+# Greeter accounts we accept: Debian's greetd package uses _greetd (ours);
+# some distros use greetd;
+# upstream greetd's default is greeter. JGREET_USER=<name> overrides.
+KNOWN_USERS="_greetd greetd greeter"
+
+# The user = line of [default_session] in greetd's config, if any. Reads only.
+greetd_conf_user() {
+    [ -r "$GREETD_CONF" ] || return 0
+    awk '
+        /^\[/ { s = ($0 ~ /^\[default_session\]/) }
+        s && /^[ \t]*user[ \t]*=/ { sub(/^[^=]*=[ \t]*"/, ""); sub(/".*/, ""); print; exit }
+    ' "$GREETD_CONF"
+}
+
+# greeter_user: prints the account the greeter will run as, or dies.
+# - JGREET_USER, if set, must exist.
+# - Otherwise greetd's configured user must be one of KNOWN_USERS and exist.
+# - Without a configured user: the first of KNOWN_USERS that exists.
+# Root or a normal login account (uid >= 1000) is always refused.
+greeter_user() {
+    conf=$(greetd_conf_user)
+    if [ -n "${JGREET_USER:-}" ]; then
+        u=$JGREET_USER
+        [ -z "$conf" ] || [ "$conf" = "$u" ] ||
+            say "warning: JGREET_USER=$u but $GREETD_CONF says user = \"$conf\""
+    elif [ -n "$conf" ]; then
+        case " $KNOWN_USERS " in
+            *" $conf "*) u=$conf ;;
+            *) die "$GREETD_CONF runs the greeter as '$conf', not one of: $KNOWN_USERS. Set JGREET_USER=$conf if that's really right." ;;
+        esac
+    else
+        u=
+        for k in $KNOWN_USERS; do id "$k" >/dev/null 2>&1 && { u=$k; break; }; done
+        [ -n "$u" ] || die "no greeter account found (looked for: $KNOWN_USERS). Is greetd installed properly?"
+    fi
+    id "$u" >/dev/null 2>&1 || die "greeter user '$u' doesn't exist (looked for: $KNOWN_USERS)"
+    uid=$(id -u "$u")
+    [ "$uid" -ne 0 ] || die "greeter user '$u' is root; refusing (the greeter must be unprivileged)"
+    [ "$uid" -lt 1000 ] || die "greeter user '$u' (uid $uid) looks like a normal login account; refusing"
+    echo "$u"
+}
+
+# --- uninstall --------------------------------------------------------------
+if [ -n "$uninstall" ]; then
+    [ -e "$PREFIX" ] || die "$PREFIX doesn't exist; nothing to remove"
+    [ -e "$MARKER" ] || die "$PREFIX has no install marker; not removing something this script didn't make"
+    if [ -r "$GREETD_CONF" ] && grep -q "$PREFIX" "$GREETD_CONF"; then
+        die "$GREETD_CONF still starts jojessgreet; switch greetd to another greeter first, or you won't be able to log in"
+    fi
+    say "removing $PREFIX"
+    as_root rm -rf "$PREFIX"
+    if [ -n "$purge" ]; then
+        say "removing $CACHE (remembered users and sessions)"
+        as_root rm -rf "$CACHE"
+    fi
+    say "kept $ETC (your config); remove it yourself if you want it gone"
+    exit 0
+fi
+
+# --- checks -----------------------------------------------------------------
+have greetd || [ -x /usr/sbin/greetd ] || die "greetd isn't installed (apt install greetd); it's required"
+
+user=$(greeter_user) || exit 1
+group=$(id -gn "$user")
+say "greeter user: $user (uid $(id -u "$user"), group $group)"
+
+# Which display paths have their programs? (Advice only; TTY needs nothing.)
+missing() { m=; for p in "$@"; do have "$p" || m="$m $p"; done; echo "${m# }"; }
+x11=$(missing Xorg xinit xrandr i3 alacritty)
+wl=$(missing cage alacritty Xwayland)
+say "display paths:"
+echo "  TTY       ready" >&2
+echo "  X11       ${x11:+missing: $x11}${x11:-ready}" >&2
+echo "  Wayland   ${wl:+missing: $wl}${wl:-ready}${wl:+}$(have wlr-randr || echo ' (no wlr-randr: cage spans every monitor)')" >&2
+echo "  XWayland  same as Wayland" >&2
+echo "  (package names: docs/PACKAGES.md)" >&2
+
+# --- build ------------------------------------------------------------------
+if [ -n "$build" ] && [ -z "$dry" ]; then
+    [ "$(id -u)" -ne 0 ] || die "don't build as root: run ./install.sh as yourself (it uses sudo), or build first and pass --no-build"
+    have cargo || die "cargo not found; install Rust with rustup, or pass --no-build"
+    say "building release binary"
+    (cd "$ROOT" && cargo build --release -q -p jojessgreet)
+fi
+[ -x "$BIN" ] || [ -n "$dry" ] || die "$BIN missing; build it first"
+
+# --- install ----------------------------------------------------------------
+say "installing to $PREFIX"
+as_root install -d -m 755 "$PREFIX" "$PREFIX/bin" "$PREFIX/share" "$PREFIX/share/doc"
+as_root install -m 755 "$BIN" "$ROOT/contrib/jojessgreet-x11" "$ROOT/contrib/jojessgreet-cage" "$PREFIX/bin/"
+as_root install -m 755 "$ROOT/contrib/x11-session.sh" "$ROOT/contrib/cage-session.sh" "$PREFIX/share/"
+as_root install -m 644 "$ROOT/contrib/i3-greeter.conf" "$ROOT/contrib/alacritty.toml" \
+    "$ROOT/sample.config.toml" "$PREFIX/share/"
+as_root install -m 644 "$ROOT/README.md" "$ROOT/docs/PACKAGES.md" "$ROOT/docs/PANES.md" "$PREFIX/share/doc/"
+as_root touch "$MARKER"
+
+say "cache $CACHE (owner $user, 0750)"
+as_root install -d -m 750 -o "$user" -g "$group" "$CACHE"
+
+as_root install -d -m 755 "$ETC"
+if [ -e "$ETC/config.toml" ]; then
+    say "keeping your $ETC/config.toml"
+elif [ -n "$with_config" ]; then
+    as_root install -m 644 "$ROOT/sample.config.toml" "$ETC/config.toml"
+else
+    say "no $ETC/config.toml: built-in defaults apply. Start one with:"
+    echo "  sudo install -m 644 $PREFIX/share/sample.config.toml $ETC/config.toml" >&2
+fi
+
+if [ -z "$dry" ]; then
+    say "check (config, sessions, commands):"
+    "$PREFIX/bin/jojessgreet" --check --config "$ETC/config.toml" >&2 || say "check failed"
+fi
+
+# --- greetd -----------------------------------------------------------------
+[ -n "$dry" ] && say "dry run: nothing was changed"
+cat >&2 <<EOF
+
+install.sh: ${dry:+(after a real run) }To use it, set ONE command in $GREETD_CONF
+(not edited by this script; keep user = "$user"):
+
+  [default_session]
+  # pick ONE (in order: TTY 16-colour, X11 mirrored, Wayland one monitor, XWayland)
+  command = "$PREFIX/bin/jojessgreet"
+  command = "$PREFIX/bin/jojessgreet-x11"
+  command = "$PREFIX/bin/jojessgreet-cage"
+  command = "$PREFIX/bin/jojessgreet-cage --xwayland"
+
+Keep your current command line commented out next to it, so you can switch
+back from a TTY if the greeter doesn't come up. Then: sudo systemctl restart greetd
+EOF
+if [ -r "$GREETD_CONF" ]; then
+    say "current: $(grep -E '^[[:space:]]*command[[:space:]]*=' "$GREETD_CONF" | head -n 1)"
+fi

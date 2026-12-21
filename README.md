@@ -30,7 +30,8 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**.
 - Works end to end in `--mock` mode (fake greetd) in a terminal, on the
   bare console, under X11 and under cage/Xwayland.
 - **Not yet run under real greetd.** The greetd changeover is on hold.
-- No `install.sh` yet (see [TODO.md](TODO.md)).
+- `./install.sh` installs to `/opt/jojessgreet` (try `--dry-run` first);
+  it never edits `/etc/greetd`, it prints the lines to use.
 
 ## Features
 
@@ -59,7 +60,10 @@ crates/
   jgreet-render/   cell graphics: Oklab, palettes, glyph sets, matcher
   jgreet-anim/     Animation trait, panes, life, plasma (+ examples/panes.rs)
   jojessgreet/     the greeter: config, sessions, greetd, remember, UI, display
-contrib/           X11 launch: x11-session.sh, i3-greeter.conf (kiosk i3)
+contrib/           launchers greetd runs (jojessgreet-x11, jojessgreet-cage),
+                   x11-session.sh + i3-greeter.conf (kiosk i3), cage-session.sh,
+                   alacritty.toml
+install.sh         install to /opt/jojessgreet
 scripts/           test launchers (mock mode)
 docs/              PANES.md, PACKAGES.md
 sample.config.toml commented config; install as /etc/jojessgreet/config.toml
@@ -74,6 +78,25 @@ cargo test --workspace
 
 Needs a stable Rust toolchain (`rustup default stable`, as your user; don't
 build with sudo).
+
+## Install
+
+```sh
+./install.sh --dry-run        # what it would do
+./install.sh                  # build as you, install with sudo
+./install.sh --with-config    # also create /etc/jojessgreet/config.toml if missing
+./install.sh --uninstall      # remove /opt/jojessgreet (config kept)
+```
+
+Then point greetd at one of these in `/etc/greetd/config.toml`
+(`[default_session]`, `user = "_greetd"`):
+
+| Path | command |
+|---|---|
+| TTY | `/opt/jojessgreet/bin/jojessgreet` |
+| X11 | `/opt/jojessgreet/bin/jojessgreet-x11` |
+| Wayland | `/opt/jojessgreet/bin/jojessgreet-cage` |
+| XWayland | `/opt/jojessgreet/bin/jojessgreet-cage --xwayland` |
 
 ## Try it
 
