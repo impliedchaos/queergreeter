@@ -65,6 +65,7 @@ contrib/           launchers greetd runs (jojessgreet-x11, jojessgreet-cage),
                    x11-session.sh + i3-greeter.conf (kiosk i3), cage-session.sh,
                    alacritty.toml
 install.sh         install to /opt/jojessgreet
+gif-prerender.sh   preview a GIF as a pane would show it
 gif/               GIFs for gif panes (install.sh renders them)
 scripts/           test launchers (mock mode)
 docs/              PANES.md, PACKAGES.md
@@ -95,7 +96,7 @@ same name in both, `/etc` wins). Each install lists the GIFs it finds and
 renders them, as the greeter user, to `/var/cache/jojessgreet/clips/<name>.jgclip`.
 Use one with `anim = "gif"`, `file = "<name>"`. `JGREET_CLIP_MAX=N` sets the
 clip size (default 240 px). Preview first:
-`target/release/jgreet-prerender --preview gif/<name>.gif`.
+`./gif-prerender.sh <name>` (or any path to a GIF).
 
 Then point greetd at one of these in `/etc/greetd/config.toml`
 (`[default_session]`, `user = "_greetd"`):

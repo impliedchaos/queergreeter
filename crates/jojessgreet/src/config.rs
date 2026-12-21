@@ -139,7 +139,7 @@ impl Default for Config {
                 PaneConfig::new("plasma", 10, 65, 25, 25),
                 PaneConfig::new("fire", 70, 65, 25, 25),
                 PaneConfig {
-                    file: Some("ariajojess".into()),
+                    file: Some("jojessaria".into()),
                     ..PaneConfig::new("gif", 37, 65, 26, 25)
                 },
             ],
