@@ -347,8 +347,9 @@ impl App {
     fn draw(&mut self, f: &mut Frame) {
         let area = f.area();
         let border = Style::new().fg(Color::DarkGray);
+        let gap = self.cfg.gap;
         for (cfg, pane) in &mut self.panes {
-            let mut rect = pane_rect(cfg, area);
+            let mut rect = pane_rect(cfg, area, gap);
             if cfg.border && rect.width > 2 && rect.height > 2 {
                 let block = Block::bordered().border_style(border);
                 let inner = block.inner(rect);
@@ -359,7 +360,7 @@ impl App {
         }
 
         let login = self.cfg.panes.iter().find(|p| p.is_login()).cloned();
-        let rect = login_rect(&login.unwrap_or_else(PaneConfig::login_default), area);
+        let rect = login_rect(&login.unwrap_or_else(PaneConfig::login_default), area, gap);
         f.render_widget(Clear, rect);
         // Rows inside the border: drop the spacer lines first, then old
         // messages, when the box is short.
@@ -419,21 +420,37 @@ impl App {
     }
 }
 
-fn pane_rect(p: &PaneConfig, area: Rect) -> Rect {
+/// A pane's rectangle: its percentages of the screen less `gap` cells all
+/// round, then `gap` cells off its right and bottom unless it reaches the
+/// screen's edge. Panes that meet edge to edge get exactly `gap` cells
+/// between them, and `gap` from the screen's edges.
+fn pane_rect(p: &PaneConfig, area: Rect, gap: u16) -> Rect {
+    let inner = Rect::new(
+        area.x + gap.min(area.width / 2),
+        area.y + gap.min(area.height / 2),
+        area.width.saturating_sub(2 * gap),
+        area.height.saturating_sub(2 * gap),
+    );
     let pct = |v: u16, of: u16| (v as u32 * of as u32 / 100) as u16;
-    let x0 = pct(p.x, area.width);
-    let y0 = pct(p.y, area.height);
-    let x1 = pct(p.x + p.w, area.width);
-    let y1 = pct(p.y + p.h, area.height);
-    Rect::new(area.x + x0, area.y + y0, x1 - x0, y1 - y0)
+    let x0 = pct(p.x, inner.width);
+    let y0 = pct(p.y, inner.height);
+    let mut x1 = pct(p.x + p.w, inner.width);
+    let mut y1 = pct(p.y + p.h, inner.height);
+    if p.x + p.w < 100 {
+        x1 = x1.saturating_sub(gap).max(x0);
+    }
+    if p.y + p.h < 100 {
+        y1 = y1.saturating_sub(gap).max(y0);
+    }
+    Rect::new(inner.x + x0, inner.y + y0, x1 - x0, y1 - y0)
 }
 
 /// The login box: its pane's rectangle, grown (around its centre, inside the
 /// screen) to at least MIN_LOGIN_W x MIN_LOGIN_H so it stays usable.
-fn login_rect(p: &PaneConfig, area: Rect) -> Rect {
+fn login_rect(p: &PaneConfig, area: Rect, gap: u16) -> Rect {
     const MIN_LOGIN_W: u16 = 30;
     const MIN_LOGIN_H: u16 = 5;
-    let r = pane_rect(p, area);
+    let r = pane_rect(p, area, gap);
     let (x, w) = grow(r.x, r.width, MIN_LOGIN_W, area.x, area.width);
     let (y, h) = grow(r.y, r.height, MIN_LOGIN_H, area.y, area.height);
     Rect::new(x, y, w, h)
@@ -467,24 +484,45 @@ mod tests {
     fn login_box_uses_its_pane_and_grows_when_tiny() {
         let area = Rect::new(0, 0, 174, 49);
         let p = PaneConfig::login_default();
-        assert_eq!(login_rect(&p, area), pane_rect(&p, area));
+        assert_eq!(login_rect(&p, area, 1), pane_rect(&p, area, 1));
         // 2% x 2% is far too small: grown around its centre, inside the screen.
         let tiny = PaneConfig::new("login", 98, 50, 2, 2);
-        let r = login_rect(&tiny, area);
+        let r = login_rect(&tiny, area, 1);
         assert_eq!((r.width, r.height), (30, 5));
         assert!(r.right() <= area.right() && r.bottom() <= area.bottom());
-        let r = login_rect(&tiny, Rect::new(0, 0, 10, 3));
+        let r = login_rect(&tiny, Rect::new(0, 0, 10, 3), 1);
         assert_eq!((r.width, r.height), (10, 3));
     }
 
     #[test]
     fn pane_rects_tile_without_gaps() {
         let area = Rect::new(0, 0, 241, 67);
-        let l = pane_rect(&PaneConfig::new("life", 0, 0, 25, 50), area);
-        let r = pane_rect(&PaneConfig::new("life", 25, 0, 75, 50), area);
+        let l = pane_rect(&PaneConfig::new("life", 0, 0, 25, 50), area, 0);
+        let r = pane_rect(&PaneConfig::new("life", 25, 0, 75, 50), area, 0);
         assert_eq!(l.right(), r.x);
         assert_eq!(l.width + r.width, 241);
-        let full = pane_rect(&PaneConfig::new("life", 0, 0, 100, 100), area);
+        let full = pane_rect(&PaneConfig::new("life", 0, 0, 100, 100), area, 0);
         assert_eq!(full, area);
+    }
+
+    #[test]
+    fn gap_is_exact_between_tiles_and_at_edges() {
+        for (w, h) in [(174, 49), (174, 54), (80, 24), (241, 67)] {
+            let area = Rect::new(0, 0, w, h);
+            for gap in [0, 1, 3] {
+                let r: Vec<Rect> = [(0, 33), (33, 34), (67, 33)]
+                    .iter()
+                    .map(|&(at, len)| {
+                        pane_rect(&PaneConfig::new("life", at, at, len, len), area, gap)
+                    })
+                    .collect();
+                assert_eq!((r[0].x, r[0].y), (gap, gap), "{w}x{h} gap {gap}");
+                assert_eq!(r[1].x - r[0].right(), gap, "{w}x{h} gap {gap}");
+                assert_eq!(r[2].x - r[1].right(), gap, "{w}x{h} gap {gap}");
+                assert_eq!(r[1].y - r[0].bottom(), gap, "{w}x{h} gap {gap}");
+                assert_eq!(w - r[2].right(), gap, "{w}x{h} gap {gap}");
+                assert_eq!(h - r[2].bottom(), gap, "{w}x{h} gap {gap}");
+            }
+        }
     }
 }

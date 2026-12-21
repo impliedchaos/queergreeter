@@ -12,6 +12,10 @@
 #                                remove /opt/jojessgreet (--purge: also the
 #                                cache); /etc/jojessgreet is always kept
 #
+# Per-host overrides: if hosts/<hostname>.toml exists (JGREET_HOST=name picks
+# another), the config deployed and compared is sample.config.toml with that
+# file's values laid over it (jojessgreet --merge), e.g. [display] primary.
+#
 # GIF panes: GIFs in ./gif/<name>.gif (next to this script) and
 # /etc/jojessgreet/clips/<name>.gif are listed and rendered (as the greeter
 # user) to /var/cache/jojessgreet/clips/<name>.jgclip, for `anim = "gif"`,
@@ -48,7 +52,7 @@ for a in "$@"; do
         --no-build) build= ;;
         --uninstall) uninstall=1 ;;
         --purge) purge=1 ;;
-        -h | --help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "install.sh: unknown option $a (try --help)" >&2; exit 2 ;;
     esac
 done
@@ -157,16 +161,36 @@ for b in "$BIN" "$PRERENDER"; do
     [ -x "$b" ] || [ -n "$dry" ] || die "$b missing; build it first"
 done
 
+# The config to deploy: the sample, plus this host's overrides if any.
+SAMPLE="$ROOT/sample.config.toml"
+host=${JGREET_HOST:-$(uname -n)}; host=${host%%.*}
+HOSTCONF="$ROOT/hosts/$host.toml"
+want=$SAMPLE; want_name=sample.config.toml
+if [ -e "$HOSTCONF" ]; then
+    if [ -x "$BIN" ]; then
+        merged=$(mktemp "${TMPDIR:-/tmp}/jojessgreet-config.XXXXXX")
+        trap 'rm -f "$merged"' EXIT
+        "$BIN" --merge "$SAMPLE" "$HOSTCONF" > "$merged" ||
+            die "fix hosts/$host.toml first (merging it onto the sample failed)"
+        want=$merged; want_name="sample.config.toml + hosts/$host.toml"
+        say "host $host: config is $want_name"
+    else
+        say "not built yet, so hosts/$host.toml wasn't merged or checked"
+    fi
+else
+    say "host $host: no hosts/$host.toml, config is sample.config.toml as is"
+fi
+
 # The config that will be in effect must be valid, with exactly one
 # anim = "login" pane (the greeter would limp on with a default; install
 # refuses). No config file at all = built-in defaults, which are fine.
 lint=
 if [ -n "$update_config" ]; then
-    lint="$ROOT/sample.config.toml"
+    lint=$want
 elif [ -e "$ETC/config.toml" ]; then
     lint="$ETC/config.toml"
 elif [ -n "$with_config" ]; then
-    lint="$ROOT/sample.config.toml"
+    lint=$want
 fi
 if [ -n "$lint" ]; then
     if [ -x "$BIN" ]; then
@@ -192,21 +216,22 @@ as_root install -d -m 750 -o "$user" -g "$group" "$CACHE"
 
 as_root install -d -m 755 "$ETC"
 if [ -n "$update_config" ]; then
-    if [ -e "$ETC/config.toml" ] && cmp -s "$ROOT/sample.config.toml" "$ETC/config.toml"; then
-        say "$ETC/config.toml already matches sample.config.toml"
+    if [ -e "$ETC/config.toml" ] && cmp -s "$want" "$ETC/config.toml"; then
+        say "$ETC/config.toml already matches $want_name"
     else
         if [ -e "$ETC/config.toml" ]; then
             backup="$ETC/config.toml.bak-$(date +%Y%m%d-%H%M%S)"
             say "backing up $ETC/config.toml -> $backup"
             as_root cp -p "$ETC/config.toml" "$backup"
         fi
-        say "staging sample.config.toml as $ETC/config.toml"
-        as_root install -m 644 "$ROOT/sample.config.toml" "$ETC/config.toml"
+        say "staging $want_name as $ETC/config.toml"
+        as_root install -m 644 "$want" "$ETC/config.toml"
     fi
 elif [ -e "$ETC/config.toml" ]; then
     say "keeping your $ETC/config.toml"
 elif [ -n "$with_config" ]; then
-    as_root install -m 644 "$ROOT/sample.config.toml" "$ETC/config.toml"
+    say "staging $want_name as $ETC/config.toml"
+    as_root install -m 644 "$want" "$ETC/config.toml"
 else
     say "no $ETC/config.toml: built-in defaults apply. Start one with:"
     echo "  sudo install -m 644 $PREFIX/share/sample.config.toml $ETC/config.toml" >&2
@@ -287,17 +312,17 @@ fi
 echo >&2
 if [ -n "$update_config" ]; then
     if [ -n "$dry" ]; then
-        say "config: --update-config would make $ETC/config.toml the sample."
+        say "config: --update-config would make $ETC/config.toml $want_name."
     else
-        say "config: $ETC/config.toml is now the sample."
+        say "config: $ETC/config.toml is now $want_name."
     fi
-elif [ -e "$ETC/config.toml" ] && cmp -s "$ROOT/sample.config.toml" "$ETC/config.toml"; then
-    say "config: $ETC/config.toml matches sample.config.toml."
+elif [ -e "$ETC/config.toml" ] && cmp -s "$want" "$ETC/config.toml"; then
+    say "config: $ETC/config.toml matches $want_name."
 elif [ -e "$ETC/config.toml" ]; then
     say "config: the greeter reads $ETC/config.toml, which DIFFERS from"
-    echo "  sample.config.toml. Edits to the sample don't reach the login screen." >&2
+    echo "  $want_name. Edits to those don't reach the login screen." >&2
     echo "  To use the sample there:  ./install.sh --update-config   (backs up the old one)" >&2
-    echo "  To see the difference:    diff $ETC/config.toml sample.config.toml" >&2
+    echo "  To see the difference:    diff $ETC/config.toml $want" >&2
 else
     say "config: no $ETC/config.toml, so the greeter uses its BUILT-IN defaults,"
     echo "  not sample.config.toml. To use the sample:  ./install.sh --update-config" >&2

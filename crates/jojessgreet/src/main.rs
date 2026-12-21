@@ -4,6 +4,7 @@ mod app;
 mod config;
 mod display;
 mod greetd;
+mod overlay;
 mod remember;
 mod sessions;
 
@@ -12,6 +13,7 @@ use std::process::ExitCode;
 
 const USAGE: &str = "\
 usage: jojessgreet [--config PATH] [--check | --lint | --xrandr-plan | --mock]
+       jojessgreet --merge BASE OVERRIDE
 
   --config PATH   config file (default /etc/jojessgreet/config.toml)
   --check         print config warnings and the session list, then exit
@@ -19,6 +21,10 @@ usage: jojessgreet [--config PATH] [--check | --lint | --xrandr-plan | --mock]
                   exactly one login pane) or if it is missing
   --xrandr-plan   read `xrandr --query` on stdin, print xrandr arguments
                   for the [display] settings, then exit
+  --merge BASE OVERRIDE
+                  print BASE (e.g. sample.config.toml) with OVERRIDE's values
+                  laid over it (e.g. hosts/<hostname>.toml); exit 1 if the
+                  result has any warning
   --mock          fake greetd (password 'mock'); Ctrl-C quits, and a login
                   prints the command it would have started
   -h, --help      this help";
@@ -37,6 +43,10 @@ fn main() -> ExitCode {
             "--lint" => lint = true,
             "--mock" => mock = true,
             "--xrandr-plan" => xrandr_plan = true,
+            "--merge" => match (args.next(), args.next()) {
+                (Some(base), Some(over)) => return merge_config(&base, &over),
+                _ => return usage_error("--merge needs BASE and OVERRIDE"),
+            },
             "-h" | "--help" => {
                 println!("{USAGE}");
                 return ExitCode::SUCCESS;
@@ -129,6 +139,33 @@ fn usage_error(msg: &str) -> ExitCode {
 }
 
 /// --lint: strict, for install.sh. The greeter itself always carries on.
+fn merge_config(base: &str, over: &str) -> ExitCode {
+    let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
+    let merged = read(base)
+        .and_then(|b| Ok((b, read(over)?)))
+        .and_then(|(b, o)| overlay::merge(&b, &o, over));
+    let text = match merged {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("jojessgreet: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Err(e) = toml::from_str::<config::Config>(&text) {
+        eprintln!("jojessgreet: {base} + {over}:\n{e}");
+        return ExitCode::FAILURE;
+    }
+    let (_, warnings) = config::Config::parse(&text);
+    if !warnings.is_empty() {
+        for w in &warnings {
+            eprintln!("jojessgreet: {base} + {over}: {w}");
+        }
+        return ExitCode::FAILURE;
+    }
+    print!("{text}");
+    ExitCode::SUCCESS
+}
+
 fn lint_config(path: &std::path::Path) -> ExitCode {
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,

@@ -24,5 +24,9 @@ else
     echo "jojessgreet: no monitor plan; keeping current layout" >&2
 fi
 
+# alacritty otherwise scales its font by the primary display's pixel density
+# (a 14" 1080p laptop panel makes 10pt look like ~17pt). Pin it so font.size
+# in alacritty.toml means the same cell size on every machine.
+export WINIT_X11_SCALE_FACTOR=${WINIT_X11_SCALE_FACTOR:-1}
 export JGREET_CMD
 exec i3 -c "$HERE/i3-greeter.conf"

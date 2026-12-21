@@ -13,7 +13,9 @@ padding = { x = 0, y = 0 }
 dynamic_padding = false
 
 [font]
-size = 14.0
+# Points at scale 1.0 (x11-session.sh pins WINIT_X11_SCALE_FACTOR=1):
+# 10pt is ~240 x 67 cells at 1920x1080.
+size = 10.0
 
 [terminal]
 osc52 = "Disabled"

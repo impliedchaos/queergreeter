@@ -25,6 +25,8 @@ pub struct Config {
     pub fps: u32,
     /// Where remembered users/sessions live.
     pub cache_dir: String,
+    /// Empty cells around the screen edge and between panes (at most 10).
+    pub gap: u16,
     pub display: DisplayConfig,
     #[serde(rename = "pane")]
     pub panes: Vec<PaneConfig>,
@@ -34,7 +36,7 @@ pub struct Config {
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct DisplayConfig {
-    /// Main display, by xrandr name (`DisplayPort-2`, not the kernel's `DP-3`).
+    /// Main display, by xrandr name (e.g. `eDP-1`; amdgpu's `DisplayPort-2` is the kernel's `DP-3`).
     pub primary: String,
     /// Same picture on every connected display.
     pub mirror: bool,
@@ -49,7 +51,7 @@ pub struct DisplayConfig {
 impl Default for DisplayConfig {
     fn default() -> Self {
         DisplayConfig {
-            primary: "DisplayPort-2".into(),
+            primary: "eDP-1".into(),
             mirror: true,
             span: false,
             mode: "1920x1080".into(),
@@ -84,7 +86,7 @@ fn yes() -> bool {
 impl PaneConfig {
     /// The login box when a config has none: the middle of a 3 x 3 grid.
     pub(crate) fn login_default() -> Self {
-        PaneConfig::new("login", 37, 37, 26, 26)
+        PaneConfig::new("login", 33, 33, 34, 34)
     }
 
     /// The login box's place, as given by the one `anim = "login"` pane.
@@ -116,20 +118,21 @@ impl Default for Config {
             profile: "auto".into(),
             fps: 30,
             cache_dir: "/var/cache/jojessgreet".into(),
+            gap: 1,
             display: DisplayConfig::default(),
-            // A 3 x 3 grid: tiles at 6/37/68%, 26% each, 5% apart.
+            // A 3 x 3 grid at 0/33/67% (33/34/33 wide and tall); `gap` spaces it.
             panes: vec![
-                PaneConfig::new("life", 6, 6, 26, 26),
-                PaneConfig::new("fire", 37, 6, 26, 26),
-                PaneConfig::new("plasma", 68, 6, 26, 26),
-                PaneConfig::new("bonsai", 6, 37, 26, 26),
+                PaneConfig::new("life", 0, 0, 33, 33),
+                PaneConfig::new("fire", 33, 0, 34, 33),
+                PaneConfig::new("plasma", 67, 0, 33, 33),
+                PaneConfig::new("bonsai", 0, 33, 33, 34),
                 PaneConfig::login_default(),
-                PaneConfig::new("matrix", 68, 37, 26, 26),
-                PaneConfig::new("plasma", 6, 68, 26, 26),
+                PaneConfig::new("matrix", 67, 33, 33, 34),
+                PaneConfig::new("plasma", 0, 67, 33, 33),
                 // No GIF here: a clip name would tie the binary to one
                 // install's files. The sample puts a gif pane in this slot.
-                PaneConfig::new("life", 37, 68, 26, 26),
-                PaneConfig::new("life", 68, 68, 26, 26),
+                PaneConfig::new("life", 33, 67, 34, 33),
+                PaneConfig::new("life", 67, 67, 33, 33),
             ],
         }
     }
@@ -173,6 +176,7 @@ impl Config {
             cfg.profile = "auto".into();
         }
         cfg.fps = cfg.fps.min(60);
+        cfg.gap = cfg.gap.min(10);
         let ok_mode = cfg.display.mode.split_once('x').is_some_and(|(w, h)| {
             w.parse::<u16>().is_ok_and(|w| w > 0) && h.parse::<u16>().is_ok_and(|h| h > 0)
         });

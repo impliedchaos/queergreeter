@@ -1,0 +1,4 @@
+# niwaishi: desktop (amdgpu, xrandr counts from 0): DisplayPort-2 is the
+# kernel's DP-3, the main monitor.
+[display]
+primary = "DisplayPort-2"

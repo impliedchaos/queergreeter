@@ -1,0 +1,3 @@
+# yori: laptop (Intel), goes out into the world; its own panel is primary.
+[display]
+primary = "eDP-1"

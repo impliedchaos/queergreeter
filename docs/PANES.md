@@ -32,6 +32,10 @@ border = true        # optional, default true: thin box around the pane
   background.
 - Borders use plain box-drawing glyphs (`┌─┐│└┘`), which the console font
   has too; the animation draws inside the border.
+- `gap = 1` (top level, 0 to 10): empty cells around the screen edge and
+  between panes. Lay panes out edge to edge (e.g. 0/33/67%, 33/34/33 wide)
+  and each pair gets exactly `gap` cells between their borders, at any
+  screen size or font.
 - `fps = 0` turns all animations off.
 - A pane with an unknown `anim` or `glyphs` is skipped with an on-screen
   warning; it never stops the greeter.

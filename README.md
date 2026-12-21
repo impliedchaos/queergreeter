@@ -72,6 +72,7 @@ checkforpackages.sh  which packages this machine needs, per display path
 gif/               GIFs for gif panes (install.sh renders them)
 scripts/           test launchers (mock mode)
 docs/              PANES.md, PACKAGES.md
+hosts/             per-host overrides laid over the sample (hosts/<hostname>.toml)
 sample.config.toml commented config; install as /etc/jojessgreet/config.toml
 ```
 
@@ -100,6 +101,12 @@ built-in defaults when there is none), never `sample.config.toml`; only the
 test scripts use the sample. `install.sh` ends by saying whether `/etc`
 matches the sample, and `--update-config` stages it (with a timestamped
 backup of the old one, after checking it).
+
+Per-host overrides: **`hosts/<hostname>.toml`** holds only what differs on that
+machine (e.g. `[display] primary = "eDP-1"` on yori, `"DisplayPort-2"` on
+niwaishi). `install.sh` lays it over the sample before checking, staging or
+comparing; the sample's comments stay and overridden lines are tagged. See
+`hosts/README.md`; preview with `jojessgreet --merge sample.config.toml hosts/<host>.toml`.
 
 GIF panes: drop GIFs in **`./gif/<name>.gif`** (or `/etc/jojessgreet/clips/`;
 same name in both, `/etc` wins). Each install lists the GIFs it finds and
@@ -183,9 +190,10 @@ x_wrapper = "startx /usr/bin/env"
 profile = "auto"          # auto | truecolor | 256 | console
 fps = 30                  # 0 = animations off
 cache_dir = "/var/cache/jojessgreet"
+gap = 1                   # empty cells around and between panes
 
 [display]                 # X11 path
-primary = "DisplayPort-2" # xrandr name (the kernel calls it DP-3)
+primary = "eDP-1"         # xrandr name (amdgpu: DisplayPort-2 = kernel DP-3)
 mirror = true
 span = false
 mode = "1920x1080"

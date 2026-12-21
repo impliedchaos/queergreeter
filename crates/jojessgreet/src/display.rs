@@ -1,13 +1,13 @@
 //! Monitor planning for the X11 launch path. `contrib/x11-session.sh` pipes
 //! `xrandr --query` into `jojessgreet --xrandr-plan`, which prints the xrandr
-//! arguments to apply. Output names are xrandr's (`DisplayPort-2`), which
-//! differ from the kernel's (`DP-3`).
+//! arguments to apply. Output names are xrandr's: on Intel they match the
+//! kernel's (`eDP-1`), on amdgpu they don't (`DisplayPort-2` = kernel `DP-3`).
 //!
 //! Policy (`[display]` in the config):
 //! - The wanted `mode` (default 1920x1080): if any connected display offers
 //!   it, only displays that offer it are used, all at that mode. Otherwise
 //!   every display uses its preferred mode.
-//! - `primary` (default `DisplayPort-2`) is the main display if it's usable
+//! - `primary` (default `eDP-1`) is the main display if it's usable
 //!   under the rule above; else the first usable one.
 //! - `mirror = true` (default): every other usable display shows the same
 //!   picture (`--same-as`). `mirror = false`: only the primary is on.
