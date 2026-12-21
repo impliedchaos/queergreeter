@@ -84,7 +84,7 @@ fn yes() -> bool {
 impl PaneConfig {
     /// The login box when a config has none: the middle of a 3 x 3 grid.
     pub(crate) fn login_default() -> Self {
-        PaneConfig::new("login", 40, 40, 20, 20)
+        PaneConfig::new("login", 37, 37, 26, 26)
     }
 
     /// The login box's place, as given by the one `anim = "login"` pane.
@@ -117,19 +117,19 @@ impl Default for Config {
             fps: 30,
             cache_dir: "/var/cache/jojessgreet".into(),
             display: DisplayConfig::default(),
-            // A 3 x 3 grid with 10% gaps: tiles at 10/40/70%, 20% each.
+            // A 3 x 3 grid: tiles at 6/37/68%, 26% each, 5% apart.
             panes: vec![
-                PaneConfig::new("life", 10, 10, 20, 20),
-                PaneConfig::new("fire", 40, 10, 20, 20),
-                PaneConfig::new("matrix", 70, 10, 20, 20),
-                PaneConfig::new("matrix", 10, 40, 20, 20),
+                PaneConfig::new("life", 6, 6, 26, 26),
+                PaneConfig::new("fire", 37, 6, 26, 26),
+                PaneConfig::new("plasma", 68, 6, 26, 26),
+                PaneConfig::new("bonsai", 6, 37, 26, 26),
                 PaneConfig::login_default(),
-                PaneConfig::new("plasma", 70, 40, 20, 20),
-                PaneConfig::new("plasma", 10, 70, 20, 20),
+                PaneConfig::new("matrix", 68, 37, 26, 26),
+                PaneConfig::new("plasma", 6, 68, 26, 26),
                 // No GIF here: a clip name would tie the binary to one
                 // install's files. The sample puts a gif pane in this slot.
-                PaneConfig::new("life", 40, 70, 20, 20),
-                PaneConfig::new("fire", 70, 70, 20, 20),
+                PaneConfig::new("life", 37, 68, 26, 26),
+                PaneConfig::new("life", 68, 68, 26, 26),
             ],
         }
     }
@@ -184,7 +184,7 @@ impl Config {
             cfg.display.mode = DisplayConfig::default().mode;
         }
         cfg.panes.retain(|p| {
-            let ok_anim = matches!(p.anim.as_str(), "life" | "plasma" | "fire" | "matrix" | "gif" | "login");
+            let ok_anim = matches!(p.anim.as_str(), "life" | "plasma" | "fire" | "matrix" | "bonsai" | "gif" | "login");
             let ok_file = p.anim != "gif" || p.file.as_deref().is_some_and(clip_ref_ok);
             let ok_glyphs = p
                 .glyphs

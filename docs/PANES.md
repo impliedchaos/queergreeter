@@ -9,7 +9,7 @@ console.
 
 | Kind | Status | Notes |
 |---|---|---|
-| Procedural animation (`life`, `plasma`, `fire`, `matrix`) | ✅ | Implements `Animation`; computed every frame. |
+| Procedural animation (`life`, `plasma`, `fire`, `matrix`, `bonsai`) | ✅ | Implements `Animation`; computed every frame. |
 | Pre-rendered GIF / still image | 🧪 planned | Frames matched to cells ahead of time by a separate tool; the greeter only plays them back. |
 | Other terminal programs (cmatrix, cava, …) | 🚫 not planned | Would need a pty + terminal emulator inside the greeter, running arbitrary programs as `_greetd` on the login screen. Port the effect as an `Animation` instead. |
 
@@ -19,7 +19,7 @@ In `/etc/jojessgreet/config.toml` (see `sample.config.toml`):
 
 ```toml
 [[pane]]
-anim = "plasma"      # life | plasma | fire | matrix | gif | login
+anim = "plasma"      # life | plasma | fire | matrix | bonsai | gif | login
 x = 75               # left edge, percent of screen width
 y = 0                # top edge, percent of screen height
 w = 25               # width, percent
@@ -153,4 +153,5 @@ they are twice as wide as tall, so clips look squashed there).
 - Cell matching, Oklab and palettes: termimg.
 - Game of Life grid and plasma shader: gayncmpcpp (`rust/vendor/fifo`).
 - Fire: the classic Doom PSX fire spread (own colour ramp and tuning).
+- Bonsai: inspired by cbonsai; own growth code.
 - Animation trait shape: tuigreet.

@@ -8,7 +8,8 @@ console, in X11, or under Wayland (cage).
 Personal project, GPL-3.0-or-later. Not published anywhere.
 
 **Dependencies:** greetd, plus per display path (TTY / X11 / Wayland /
-XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**.
+XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**, or run
+`./checkforpackages.sh` to see what this machine is missing.
 
 **Docs:** [docs/PANES.md](docs/PANES.md) · [TODO.md](TODO.md) ·
 [sample.config.toml](sample.config.toml)
@@ -36,7 +37,7 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**.
 ## Features
 
 - **Panes:** configurable rectangles (percent of the screen), each running an
-  animation (`life`, `plasma`, `fire`, `matrix`) or a GIF clip, with optional borders. They may sit under the
+  animation (`life`, `plasma`, `fire`, `matrix`, `bonsai`) or a GIF clip, with optional borders. They may sit under the
   login box.
 - **Cell graphics:** animations draw into a 2×4 sub-pixel canvas; each cell
   gets the best glyph and colour pair (Oklab matching, from termimg).
@@ -58,7 +59,7 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**.
 ```
 crates/
   jgreet-render/   cell graphics: Oklab, palettes, glyph sets, matcher
-  jgreet-anim/     Animation trait, panes, life, plasma, fire, matrix, clip player
+  jgreet-anim/     Animation trait, panes, life, plasma, fire, matrix, bonsai, clip player
   jgreet-prerender/  GIF -> .jgclip, plus a terminal preview
   jojessgreet/     the greeter: config, sessions, greetd, remember, UI, display
 contrib/           launchers greetd runs (jojessgreet-x11, jojessgreet-cage),
@@ -66,6 +67,7 @@ contrib/           launchers greetd runs (jojessgreet-x11, jojessgreet-cage),
                    alacritty.toml
 install.sh         install to /opt/jojessgreet
 gif-prerender.sh   preview a GIF as a pane would show it
+checkforpackages.sh  which packages this machine needs, per display path
 gif/               GIFs for gif panes (install.sh renders them)
 scripts/           test launchers (mock mode)
 docs/              PANES.md, PACKAGES.md
@@ -181,23 +183,23 @@ span = false
 mode = "1920x1080"
 
 [[pane]]                  # x, y, w, h: percent of the screen
-anim = "life"             # life | plasma | fire | matrix | gif | login
-x = 10
-y = 10
-w = 20
-h = 20
+anim = "life"             # life | plasma | fire | matrix | bonsai | gif | login
+x = 6
+y = 6
+w = 26
+h = 26
 glyphs = "blocks"         # optional: console | blocks | braille | all
 border = true             # optional
 
 [[pane]]                  # exactly ONE login pane: the login box goes here
 anim = "login"
-x = 40
-y = 40
-w = 20
-h = 20
+x = 37
+y = 37
+w = 26
+h = 26
 ```
 
-The sample lays out nine tiles on a 3×3 grid, 10% apart and 10% from the
+The sample lays out nine tiles on a 3×3 grid, 5% apart and 6% from the
 screen edges, with the login box in the middle. `jojessgreet --lint --config
 FILE` checks a config strictly (install.sh refuses one with warnings).
 

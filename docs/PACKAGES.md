@@ -2,7 +2,9 @@
 
 Debian package names, per display path. **Required** means that path won't
 work without it; **recommended** means it's what we test with or it fixes a
-known rough edge. Keep this in step with `install.sh` and `scripts/test*.sh`.
+known rough edge. Keep this in step with `install.sh`, `checkforpackages.sh` and
+`scripts/test*.sh`. Run `./checkforpackages.sh [tty|x11|wayland]` to see what
+a machine is missing.
 
 ## All paths (and TTY)
 

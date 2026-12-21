@@ -44,7 +44,7 @@ mode = "1920x1080"
 # Panes: rectangles in PERCENT of the screen (x, y = top-left corner; w, h =
 # size), so a layout fits any resolution and font. Panes may overlap; the
 # login pane is drawn last, on top, with a blank background.
-# anim:   life | plasma | fire | matrix | gif | login
+# anim:   life | plasma | fire | matrix | bonsai | gif | login
 #         exactly ONE pane must be login: the login box goes there (grown to
 #         at least 30 x 5 cells if smaller; install.sh refuses a config
 #         without exactly one)
@@ -56,72 +56,74 @@ mode = "1920x1080"
 # border: true | false  (optional, default true: a thin box around the pane;
 #         the login box always has one)
 #
-# Layout: a 3 x 3 grid, 10% between tiles and from the screen edges:
-#   tiles at x/y = 10, 40, 70 and 20% each (10+20+10+20+10+20+10 = 100).
+# Layout: a 3 x 3 grid, 5% between tiles and 6% from the screen edges:
+#   tiles at x/y = 6, 37, 68 and 26% each (6+26+5+26+5+26+6 = 100).
 
 # --- top row ---
 [[pane]]
 anim = "life"
-x = 10
-y = 10
-w = 20
-h = 20
+x = 6
+y = 6
+w = 26
+h = 26
 
 [[pane]]
 anim = "fire"
-x = 40
-y = 10
-w = 20
-h = 20
-
-[[pane]]
-anim = "matrix"
-x = 70
-y = 10
-w = 20
-h = 20
-
-# --- middle row ---
-[[pane]]
-anim = "matrix"
-x = 10
-y = 40
-w = 20
-h = 20
-
-[[pane]]
-anim = "login"
-x = 40
-y = 40
-w = 20
-h = 20
+x = 37
+y = 6
+w = 26
+h = 26
 
 [[pane]]
 anim = "plasma"
-x = 70
-y = 40
-w = 20
-h = 20
+x = 68
+y = 6
+w = 26
+h = 26
+
+# --- middle row ---
+[[pane]]
+anim = "gif"
+file = "ariacorpse"
+x = 6
+y = 37
+w = 26
+h = 26
+
+[[pane]]
+anim = "login"
+x = 37
+y = 37
+w = 26
+h = 26
+
+[[pane]]
+anim = "gif"
+file = "ariatypes"
+x = 68
+y = 37
+w = 26
+h = 26
 
 # --- bottom row ---
 [[pane]]
 anim = "plasma"
-x = 10
-y = 70
-w = 20
-h = 20
+x = 6
+y = 68
+w = 26
+h = 26
 
 [[pane]]
 anim = "gif"
 file = "jojessaria"
-x = 40
-y = 70
-w = 20
-h = 20
+x = 37
+y = 68
+w = 26
+h = 26
 
 [[pane]]
-anim = "fire"
-x = 70
-y = 70
-w = 20
-h = 20
+anim = "life"
+x = 68
+y = 68
+w = 26
+h = 26
