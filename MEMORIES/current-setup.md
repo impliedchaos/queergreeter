@@ -1,0 +1,12 @@
+# JojessF's current greeter setup (read 2026-12-20)
+- /etc/greetd/config.toml: vt = 7; default_session command = `disgreet -b /usr/local/share/backgrounds/synthwave.png`, user = `_greetd`. Installed by a deploy.sh in GREET.N's greetd project (swaps background). Several config.toml.bak-* files from 2026-12-19.
+- i3 works via a hack: /usr/share/wayland-sessions/i3-startx.desktop with `Exec=startx /usr/bin/i3` (disgreet only reads wayland-sessions).
+- /usr/share/xsessions/: i3.desktop, i3-with-shmlog.desktop, lightdm-xsession.desktop, xfce.desktop.
+- jojessgreet plan: read xsessions properly + X wrapper (`startx /usr/bin/env <Exec>`), default "i3", so the i3-startx hack can go once we switch. See [[decisions]].
+- From GREET.N (2026-12-20): machine is niwaishi; greetd project repo /nu/code/vibe/greetd (deploy.sh, README.disgreet.md, README.TTY.md).
+  - Before disgreet: `tuigreet --remember --remember-session --cmd 'startx /usr/bin/i3'`.
+  - No ~/.xinitrc/.xprofile/.xsession; `startx /usr/bin/i3` bypasses xinitrc/Xsession, so shell-profile env doesn't load (use environment.d or .xprofile via .xinitrc).
+  - disgreet picks index 0 of unsorted dir order = "Xfce Session (Wayland)"; hidden via dpkg-divert (scripts/xfce-wayland.hide.sh / .show.sh). jojessgreet must sort + default + remember.
+  - disgreet state: /var/cache/disgreet/{previous_username,<bg>_<cols>x<rows>.bin}, /var/log/disgreet/disgreet.log, owner _greetd. Console grid 240x67 (fbcon=font:VGA8x8, video=DP-2/DP-3 1920x1080).
+  - /etc/pam.d/greetd now loads pam_env from /etc/default/locale (LANG=en_US.UTF-8); greeter itself shouldn't assume LANG.
+- startx only treats an arg as the client if it starts with / or ./ — so X wrapper must be `startx /usr/bin/env <Exec>` (or resolve the absolute path).

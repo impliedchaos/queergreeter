@@ -1,0 +1,118 @@
+# Panes: what can be shown, and how to add more
+
+jojessgreet draws **panes** around (and under) the login box. Each pane runs
+one **animation** that draws cell graphics: coloured unicode glyphs, no image
+protocols, so it works in alacritty and (with fewer colours) on the bare Linux
+console.
+
+## What a pane can show
+
+| Kind | Status | Notes |
+|---|---|---|
+| Procedural animation (`life`, `plasma`) | ✅ | Implements `Animation`; computed every frame. |
+| Pre-rendered GIF / still image | 🧪 planned | Frames matched to cells ahead of time by a separate tool; the greeter only plays them back. |
+| Other terminal programs (cmatrix, cava, …) | 🚫 not planned | Would need a pty + terminal emulator inside the greeter, running arbitrary programs as `_greetd` on the login screen. Port the effect as an `Animation` instead. |
+
+## Configuring panes
+
+In `/etc/jojessgreet/config.toml` (see `sample.config.toml`):
+
+```toml
+[[pane]]
+anim = "plasma"      # life | plasma
+x = 75               # left edge, percent of screen width
+y = 0                # top edge, percent of screen height
+w = 25               # width, percent
+h = 50               # height, percent
+glyphs = "all"       # optional: console | blocks | braille | all
+```
+
+- Panes may overlap the login box; the box is drawn on top with a blank
+  background.
+- `fps = 0` turns all animations off.
+- A pane with an unknown `anim` or `glyphs` is skipped with an on-screen
+  warning; it never stops the greeter.
+
+### Glyph sets
+
+| Set | Glyphs | Cost | Good for |
+|---|---|---|---|
+| `console` | `' ' █ ▀ ▄ ▌ ▐` | 6 | the bare VT (forced there) |
+| `blocks` | + quadrants `▘▝▖▗▚▞▙▟▛▜` | 16 | smooth colour; the default |
+| `braille` | all 256 `⠀…⣿` | 256 | line art, fine detail |
+| `all` | blocks + braille | 272 | prettiest; keep panes small |
+
+Cost is candidates tried per cell per frame.
+
+### Colour profiles
+
+Chosen by `profile` in the config, or detected from `TERM` / `COLORTERM`:
+
+| Profile | When | Colours | Glyphs |
+|---|---|---|---|
+| `truecolor` | alacritty, `COLORTERM=truecolor` | 24-bit | any |
+| `256` | other terminals | xterm cube + greys (not the 16 theme colours) | any |
+| `console` | `TERM=linux` | 16 foregrounds, 8 backgrounds | `console` only |
+
+Pure black means "terminal background" in every profile.
+
+## How rendering works
+
+```
+Animation::draw ──► Pixels (2×4 sub-pixels per cell)
+                        │
+                        ▼
+              Renderer (jgreet-render)
+   for each cell: try every glyph's 2×4 mask, average the colours on each
+   side, score the Oklab error, keep the best (on the console, score after
+   quantizing to its palette)
+                        │
+                        ▼
+              ratatui Buffer cells (char, fg, bg)
+```
+
+Sub-pixels come out about square on a normal terminal font, so animations can
+treat x and y alike.
+
+## Writing a new animation
+
+1. Add `crates/jgreet-anim/src/<name>.rs` implementing:
+
+   ```rust
+   pub trait Animation: Send {
+       fn name(&self) -> &'static str;
+       fn resize(&mut self, cols: u16, rows: u16); // pane size in cells
+       fn step(&mut self, dt: f64);                // advance dt seconds
+       fn poke(&mut self, _poke: Poke) {}          // Key | AuthFailed | AuthOk
+       fn draw(&self, px: &mut Pixels);            // canvas cleared to black
+       fn glyphs(&self) -> GlyphSet { GlyphSet::Blocks }
+   }
+   ```
+
+2. Register it in `jgreet_anim::by_name` and in the config validator
+   (`crates/jojessgreet/src/config.rs`, the `matches!` on `p.anim`).
+3. Add a test that it survives `resize(0, 0)` and odd sizes: **a greeter must
+   never panic.**
+
+Rules:
+
+- **No secrets.** `Poke` says *that* a key was pressed, never which.
+- **No I/O, no threads, no `unwrap` on fallible things** in animations.
+- **Clamp `dt`** (e.g. to 0.1 s) so a stalled frame doesn't fast-forward.
+- Keep `tune` constants at the top with comments, like `life` and `plasma`.
+
+## Planned: GIFs and still images
+
+A separate tool, run by root at install time, will decode a GIF, resize each
+frame to the pane's sub-pixel size (Lanczos3), match cells (with dithering for
+256/16 colours), and write the frames plus their delays to
+`/var/cache/jojessgreet/`, keyed by file, modification time, pane size and
+profile. The greeter only plays the cached cells back, so **no image decoder
+runs on the login screen**. If the cache doesn't match the screen, the pane
+stays blank.
+
+## Credits
+
+- Cell matching, Oklab and palettes: termimg.
+- Game of Life grid and plasma shader: gayncmpcpp (`rust/vendor/fifo`).
+- Animation trait shape: tuigreet.

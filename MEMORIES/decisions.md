@@ -1,8 +1,27 @@
 # Initial decisions (2026-12-20)
 - Runs in alacritty-in-cage, with fallback to the bare Linux VT.
 - Graphics: unicode blocks, chafa-style (half-block / quadrant / braille). No kitty/sixel for now.
-- Stack: Rust + ratatui + official greetd_ipc crate. User asked whether this is the most secure choice for a login greeter — STILL BEING EVALUATED.
-- Prior art: disgreet (Apache-2.0, https://codeberg.org/dvorak/disgreet), tuigreet (GPL-3.0, https://github.com/tuigreet/tuigreet). Copying tuigreet code makes this project GPL-3.0.
-- Bus agents GAYMPC, WAVFOMO, TERMIMG (rust terminal graphics projects) were asked for advice; answers PENDING.
-- Pending: user hasn't answered "connect to the ulmcpbus on startup?".
-- No git yet; user handles git. No Rust/Cargo project yet (design still planning).
+- Stack: Rust + ratatui + official greetd_ipc crate. GREET.N judged it secure enough with care: zeroize passwords, never log secrets, run as unprivileged greeter user, small deps, never panic on bad images.
+- Prior art: disgreet (Apache-2.0, https://codeberg.org/dvorak/disgreet), tuigreet (GPL-3.0, https://github.com/tuigreet/tuigreet).
+- **Licence: GPL-3.0 — decided by JojessF 2026-12-20.** Copying tuigreet code is OK. Personal-use project, no profit, may never be distributed.
+- Bus: connected (see [[bus]]). Graphics advice received from TERMIMG, GAYMPC, WAVFOMO (all: no 16-colour downgrade exists anywhere; braille likely missing on VT; TERMIMG is the best renderer base).
+- Git initialized + pushed 2026-12-20; JojessF does all git from here.
+- No Rust/Cargo project yet. Next: plan module structure WITH JojessF (they want to be asked questions).
+- **Terminal: alacritty. No kitty** (JojessF: political/ideological reasons). No image protocols wanted.
+- **Goal: termimg-style cell graphics, several small panes each running a different animation** (life, plasma, etc.) around the login box. Shared cell renderer with two profiles: truecolor (alacritty) / 16-colour + ▀▄▌▐█ (VT).
+- **Default session: X11 + i3** (what JojessF runs today via greetd + disgreet). So xsessions support is required (disgreet lacks it; tuigreet uses an X wrapper, default `startx /usr/bin/env`).
+- **Remember last session: yes, per user** (2026-12-20).
+- **Panes: configurable** (via config). **First animations: life + plasma** (2026-12-20).
+- **Workspace of separate crates**, all local path deps, `publish = false` — JojessF never wants our code uploaded anywhere.
+- **Initial pane layout = the 4-pane sketch** (life top-left, matrix bottom-left, plasma top-right, doom fire bottom-right; login box centred). Panes may sit behind the login box and get covered; **login box background stays blank/opaque**.
+- Concurrency (tokio vs threads) — JojessF asked why tuigreet uses tokio before deciding.
+- **Concurrency: plain threads + channels, sync greetd_ipc, no tokio** (JojessF, 2026-12-20).
+- Scaffolded 2026-12-20, builds + 21 tests pass + clippy clean on rustc 1.100.1 (toolchain installed for jojess, not root): workspace `Cargo.toml`; `crates/jgreet-render` (color, palette, symbols, matcher, pixels, profile, Renderer); `crates/jgreet-anim` (Animation trait, Poke, Pane, rng, life/{grid,mod}, plasma) + `examples/panes.rs` 4-pane preview. Greeter bin crate (greetd/sessions/remember/config/ui) not started.
+- 2026-12-20: JojessF ran the panes preview in alacritty: "looks really slick". Console (TERM=linux) look not yet tried.
+- 2026-12-20: greeter crate `crates/jojessgreet` started: sessions.rs (XDG discovery, field codes, Exec splitting, X wrapper, pick default/remembered), config.rs (serde+toml, falls back to defaults with warnings, never refuses to start), `hide_sessions` (default hides lightdm-xsession), `--check` flag; sample.config.toml. 28 tests pass. Next: remember.rs, login UI, greetd thread, --mock.
+- GIF plan (proposed, not decided): offline `jgreet-prerender` tool (root, at install) decodes+resizes+matches frames into /var/cache/jojessgreet; greeter only plays cached cells, so no image decoder on the login screen. Embedding arbitrary terminal apps in panes: advised against (PTY + emulator as _greetd).
+- 2026-12-20: greeter usable in `--mock`: remember.rs (last_user + sessions/<user>, name-validated, atomic writes), greetd.rs (own thread; greetd_ipc types + own framing so the JSON buffer is zeroized; Info/Error auto-acked; Mock transport, password 'mock', answer 'info' tests multi-step), app.rs (stages User/Waiting/Answer/Starting; remembered user jumps to password; ←/→/F2/F3 session; Esc back; failed auth re-asks same user; env XDG_SESSION_TYPE/DESKTOP). Input is polled on main thread (not a separate input thread). docs/PANES.md written. 35 tests, clippy clean. Not yet run against real greetd.
+- **Monitors (JojessF 2026-12-20): mirror the greeter to every display, configurable in /etc config, default on.** Default mode 1920x1080; displays lacking it are skipped if any has it; else all at preferred mode. `[display] mirror/mode` in config; display.rs plans from /sys/class/drm and emits weston.ini (`--display-plan`). cage can't mirror (only extend/last) → testing weston kiosk-shell + DRM `clone-of=` (not yet installed; clone-of on amdgpu DP+HDMI unverified). niwaishi: card0 DP-2 4K30, DP-3 4K60, HDMI-A-1 1080p; card1 nothing connected.
+- cage test findings: launched from i3 it picked the X11 backend (DISPLAY leaked through sudo) → need `env -u DISPLAY -u WAYLAND_DISPLAY WLR_BACKENDS=drm,libinput`; it extended across all 3 monitors; typing didn't work (cause unknown).
+- 2026-12-20: JojessF doesn't want weston/desktop deps. Exploring X11 greeter path (all installed): contrib/x11-session.sh (xrandr mirror via --same-as, primary DisplayPort-2, 1080p) + contrib/i3-greeter.conf (kiosk i3, NO keybindings, no bar). picom optional (tearing only). Name mapping: X DisplayPort-1=DRM DP-2, X DisplayPort-2=DRM DP-3 (JojessF's main 4K60), X HDMI-A-0=DRM HDMI-A-1. cage alternative needs wlr-randr to pick DP-3. Direct-DRM backend (no compositor) offered as option 1, not chosen yet.
+- 2026-12-20: X11 test (xinit + x11-session.sh + kiosk i3 + alacritty, native Xorg, not Xwayland) worked on VT3: drew fine, typing + mock login OK. Mirroring to other monitors not yet confirmed (they were powered off).

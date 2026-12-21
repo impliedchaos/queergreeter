@@ -1,0 +1,67 @@
+# jojessgreet sample config. Install as /etc/jojessgreet/config.toml.
+# Every key is optional; these are the defaults. A broken file falls back to
+# defaults (with a warning on screen) instead of locking you out.
+
+# Session preselected for users with nothing remembered: the .desktop file
+# stem from /usr/share/xsessions or /usr/share/wayland-sessions, or its Name.
+default_session = "i3"
+
+# Session ids (.desktop file stems) to leave out of the menu. LightDM's
+# "Default Xsession" stub only works under LightDM.
+hide_sessions = ["lightdm-xsession"]
+
+# Prefix for X sessions. greetd doesn't start X itself, and startx only treats
+# its argument as the client when it's an absolute path, hence /usr/bin/env.
+x_wrapper = "startx /usr/bin/env"
+
+# auto (from TERM/COLORTERM), truecolor, 256, or console (16 colours, blocks).
+profile = "auto"
+
+# Animation frame rate, at most 60; 0 turns animations off.
+fps = 30
+
+# Remembered last user, and last session per user. Must be writable by the
+# greeter user (_greetd).
+cache_dir = "/var/cache/jojessgreet"
+
+# Monitors, when running under a compositor (cage/weston + alacritty).
+[display]
+# Same picture on every connected display. false = only the primary display.
+mirror = true
+# Wanted mode. Displays that lack it are turned off if at least one has it;
+# if none has it, every display uses its own preferred mode.
+mode = "1920x1080"
+
+# Panes: an animation in a rectangle given in percent of the screen. Panes may
+# sit under the login box, which is drawn on top with a blank background.
+# anim:   life | plasma
+# glyphs: console | blocks | braille | all  (optional; all is the prettiest
+#         and ~17x the work of blocks, so keep it for small panes)
+
+[[pane]]
+anim = "life"
+x = 0
+y = 0
+w = 25
+h = 50
+
+[[pane]]
+anim = "plasma"
+x = 75
+y = 0
+w = 25
+h = 50
+
+[[pane]]
+anim = "plasma"
+x = 0
+y = 50
+w = 25
+h = 50
+
+[[pane]]
+anim = "life"
+x = 75
+y = 50
+w = 25
+h = 50

@@ -1,0 +1,130 @@
+//! jojessgreet: a greetd greeter with animated cell-graphics panes.
+
+mod app;
+mod config;
+mod display;
+mod greetd;
+mod remember;
+mod sessions;
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+const USAGE: &str = "\
+usage: jojessgreet [--config PATH] [--check | --display-plan | --mock]
+
+  --config PATH   config file (default /etc/jojessgreet/config.toml)
+  --check         print config warnings and the session list, then exit
+  --display-plan  print the monitor plan and a weston.ini for it, then exit
+  --mock          fake greetd (password 'mock'); Ctrl-C quits, and a login
+                  prints the command it would have started
+  -h, --help      this help";
+
+fn main() -> ExitCode {
+    let mut config_path = PathBuf::from(config::DEFAULT_PATH);
+    let (mut check, mut mock, mut display_plan) = (false, false, false);
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--config" => match args.next() {
+                Some(p) => config_path = p.into(),
+                None => return usage_error("--config needs a path"),
+            },
+            "--check" => check = true,
+            "--mock" => mock = true,
+            "--display-plan" => display_plan = true,
+            "-h" | "--help" => {
+                println!("{USAGE}");
+                return ExitCode::SUCCESS;
+            }
+            other => return usage_error(&format!("unknown argument {other:?}")),
+        }
+    }
+
+    let (cfg, warnings) = config::Config::load(&config_path);
+    if display_plan {
+        return print_display_plan(&cfg, &warnings);
+    }
+    let mut list = sessions::discover(&sessions::data_dirs());
+    list.retain(|s| !cfg.hide_sessions.contains(&s.id));
+    if check {
+        return print_check(&cfg, &warnings, &list);
+    }
+
+    let transport: Box<dyn greetd::Transport> = if mock {
+        Box::new(greetd::Mock::default())
+    } else {
+        match greetd::Socket::connect() {
+            Ok(s) => Box::new(s),
+            Err(e) => {
+                eprintln!("jojessgreet: can't reach greetd: {e} (try --mock)");
+                return ExitCode::FAILURE;
+            }
+        }
+    };
+    let channels = greetd::spawn(transport);
+
+    let app = app::App::new(cfg, warnings, list, channels, mock);
+    let mut terminal = ratatui::init();
+    let outcome = app.run(&mut terminal);
+    ratatui::restore();
+
+    match outcome {
+        Ok(app::Outcome::Started(cmd)) => {
+            if mock {
+                println!("mock: greetd would now start {cmd:?}");
+            }
+            ExitCode::SUCCESS
+        }
+        Ok(app::Outcome::Quit) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("jojessgreet: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn print_display_plan(cfg: &config::Config, warnings: &[String]) -> ExitCode {
+    for w in warnings {
+        eprintln!("warning: {w}");
+    }
+    let connectors = display::probe(std::path::Path::new("/sys/class/drm"));
+    let plan = display::plan(&connectors, cfg.display.mirror, &cfg.display.mode);
+    eprintln!("mirror = {}, mode = {}", cfg.display.mirror, cfg.display.mode);
+    for (c, role) in &plan.outputs {
+        eprintln!("  {}-{:<12} {:?}", c.card, c.name, role);
+    }
+    match plan.device() {
+        Some(dev) => eprintln!("device: {dev}"),
+        None => {
+            eprintln!("no connected displays");
+            return ExitCode::FAILURE;
+        }
+    }
+    print!("{}", plan.weston_ini());
+    ExitCode::SUCCESS
+}
+
+fn usage_error(msg: &str) -> ExitCode {
+    eprintln!("jojessgreet: {msg}\n\n{USAGE}");
+    ExitCode::from(2)
+}
+
+fn print_check(cfg: &config::Config, warnings: &[String], list: &[sessions::Session]) -> ExitCode {
+    for w in warnings {
+        println!("warning: {w}");
+    }
+    println!("profile: {:?} ({})", cfg.profile(), cfg.profile);
+    println!("panes: {}", cfg.panes.len());
+    let wrapper = cfg.x_wrapper_args().unwrap_or_default();
+    let selected = sessions::pick(list, None, &cfg.default_session);
+    println!("sessions ({}):", list.len());
+    for (i, s) in list.iter().enumerate() {
+        let mark = if i == selected { '*' } else { ' ' };
+        println!("{mark} {:<28} {:?}", s.label(), s.command(&wrapper));
+    }
+    if list.is_empty() {
+        println!("  (none found: check XDG_DATA_DIRS)");
+    }
+    if warnings.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}

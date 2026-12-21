@@ -1,0 +1,10 @@
+[package]
+name = "jgreet-render"
+description = "Cell graphics: sub-pixel grids matched to coloured unicode glyphs (termimg-style)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ratatui-core.workspace = true

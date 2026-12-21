@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+members = ["crates/jgreet-render", "crates/jgreet-anim", "crates/jojessgreet"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+# Personal project: never upload any crate of this workspace anywhere.
+publish = false
+
+[workspace.dependencies]
+jgreet-render = { path = "crates/jgreet-render" }
+jgreet-anim = { path = "crates/jgreet-anim" }
+ratatui-core = "0.1"
+ratatui = "0.30"
+
+[profile.release]
+# A greeter that hits a bug should fail loudly in testing, but not unwind
+# through greetd; keep panics as panics and let the terminal guard clean up.
+debug = false
+lto = "thin"

@@ -1,0 +1,425 @@
+//! The greeter: login state machine, input, and drawing.
+//!
+//! Threads: this (main) thread polls the keyboard and draws at the frame
+//! rate; the greetd thread ([`crate::greetd`]) does all socket I/O. They talk
+//! over channels only, so nothing is shared or locked.
+
+use std::io;
+use std::sync::mpsc::{Receiver, Sender, TryRecvError};
+use std::time::{Duration, Instant};
+
+use jgreet_anim::{Pane, Poke, Rng};
+use jgreet_render::{GlyphSet, Renderer};
+use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, Clear, Paragraph};
+use ratatui::{DefaultTerminal, Frame};
+use zeroize::Zeroizing;
+
+use crate::config::{Config, PaneConfig};
+use crate::greetd::{FromGreetd, ToGreetd};
+use crate::remember::Remember;
+use crate::sessions::Session;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stage {
+    /// Typing a username.
+    User,
+    /// Waiting for greetd.
+    Waiting,
+    /// Answering a prompt (usually the password).
+    Answer,
+    /// Session requested; exiting.
+    Starting,
+}
+
+/// How the run ended.
+pub enum Outcome {
+    /// greetd will start this command once we exit.
+    Started(Vec<String>),
+    /// Quit without logging in (mock mode only).
+    Quit,
+}
+
+const MAX_INPUT: usize = 256;
+const MAX_MESSAGES: usize = 3;
+
+pub struct App {
+    cfg: Config,
+    mock: bool,
+    hostname: String,
+    sessions: Vec<Session>,
+    selected: usize,
+    /// The user picked a session by hand, so don't swap in a remembered one.
+    session_touched: bool,
+    remember: Remember,
+    user: String,
+    answer: Zeroizing<String>,
+    prompt: Option<(String, bool)>,
+    messages: Vec<(String, Color)>,
+    stage: Stage,
+    panes: Vec<(PaneConfig, Pane)>,
+    renderer: Renderer,
+    to_greetd: Sender<ToGreetd>,
+    from_greetd: Receiver<FromGreetd>,
+}
+
+impl App {
+    pub fn new(
+        cfg: Config,
+        warnings: Vec<String>,
+        sessions: Vec<Session>,
+        channels: (Sender<ToGreetd>, Receiver<FromGreetd>),
+        mock: bool,
+    ) -> Self {
+        let remember = Remember::new(&cfg.cache_dir);
+        let mut rng = Rng::from_time();
+        let panes = if cfg.fps == 0 {
+            vec![]
+        } else {
+            cfg.panes
+                .iter()
+                .filter_map(|p| {
+                    let glyphs = p.glyphs.as_deref().and_then(GlyphSet::from_name);
+                    let anim = jgreet_anim::by_name(&p.anim, &mut rng, glyphs)?;
+                    Some((p.clone(), Pane::new(anim)))
+                })
+                .collect()
+        };
+        let user = remember.last_user().unwrap_or_default();
+        let remembered = (!user.is_empty()).then(|| remember.session_for(&user)).flatten();
+        let selected = crate::sessions::pick(&sessions, remembered.as_deref(), &cfg.default_session);
+        let mut app = App {
+            renderer: Renderer::new(cfg.profile()),
+            hostname: hostname(),
+            mock,
+            sessions,
+            selected,
+            session_touched: false,
+            remember,
+            user,
+            answer: Zeroizing::new(String::new()),
+            prompt: None,
+            messages: Vec::new(),
+            stage: Stage::User,
+            panes,
+            to_greetd: channels.0,
+            from_greetd: channels.1,
+            cfg,
+        };
+        for w in warnings {
+            app.message(w, Color::Yellow);
+        }
+        if app.sessions.is_empty() {
+            app.message("no sessions found".into(), Color::Red);
+        }
+        if mock {
+            app.message("mock mode: password is 'mock'".into(), Color::Cyan);
+        }
+        // Remembered user: go straight to the password.
+        if !app.user.is_empty() {
+            app.login();
+        }
+        app
+    }
+
+    pub fn run(mut self, terminal: &mut DefaultTerminal) -> io::Result<Outcome> {
+        let frame = Duration::from_secs_f64(1.0 / self.cfg.fps.max(10) as f64);
+        let mut last = Instant::now();
+        loop {
+            let now = Instant::now();
+            let dt = (now - last).as_secs_f64();
+            last = now;
+            for (_, p) in &mut self.panes {
+                p.step(dt);
+            }
+
+            loop {
+                match self.from_greetd.try_recv() {
+                    Ok(msg) => {
+                        if let Some(outcome) = self.on_greetd(msg) {
+                            return Ok(outcome);
+                        }
+                    }
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => {
+                        return Err(io::Error::other("greetd thread stopped"));
+                    }
+                }
+            }
+
+            terminal.draw(|f| self.draw(f))?;
+
+            let deadline = now + frame;
+            while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+                if !event::poll(left)? {
+                    break;
+                }
+                if let Event::Key(k) = event::read()?
+                    && k.kind != KeyEventKind::Release
+                    && let Some(outcome) = self.on_key(k)
+                {
+                    return Ok(outcome);
+                }
+            }
+        }
+    }
+
+    fn message(&mut self, text: String, color: Color) {
+        self.messages.push((text, color));
+        if self.messages.len() > MAX_MESSAGES {
+            self.messages.remove(0);
+        }
+    }
+
+    fn poke(&mut self, poke: Poke) {
+        for (_, p) in &mut self.panes {
+            p.poke(poke);
+        }
+    }
+
+    fn send(&mut self, msg: ToGreetd) {
+        if self.to_greetd.send(msg).is_err() {
+            self.message("lost the greetd thread".into(), Color::Red);
+        }
+    }
+
+    fn login(&mut self) {
+        if !self.session_touched
+            && let Some(id) = self.remember.session_for(&self.user)
+        {
+            self.selected = crate::sessions::pick(&self.sessions, Some(&id), &self.cfg.default_session);
+        }
+        self.stage = Stage::Waiting;
+        let user = self.user.clone();
+        self.send(ToGreetd::Login(user));
+    }
+
+    fn cancel_to_user(&mut self) {
+        if matches!(self.stage, Stage::Answer | Stage::Waiting) {
+            self.send(ToGreetd::Cancel);
+        }
+        self.answer = Zeroizing::new(String::new());
+        self.prompt = None;
+        self.stage = Stage::User;
+    }
+
+    fn cycle_session(&mut self, step: isize) {
+        let n = self.sessions.len() as isize;
+        if n > 0 {
+            self.selected = (self.selected as isize + step).rem_euclid(n) as usize;
+            self.session_touched = true;
+        }
+    }
+
+    fn on_key(&mut self, k: KeyEvent) -> Option<Outcome> {
+        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        if self.mock && ctrl && k.code == KeyCode::Char('c') {
+            return Some(Outcome::Quit);
+        }
+        if self.stage == Stage::Starting {
+            return None;
+        }
+        match k.code {
+            KeyCode::Left | KeyCode::F(3) => {
+                self.cycle_session(-1);
+                return None;
+            }
+            KeyCode::Right | KeyCode::F(2) => {
+                self.cycle_session(1);
+                return None;
+            }
+            KeyCode::Esc => {
+                self.cancel_to_user();
+                return None;
+            }
+            _ => {}
+        }
+        match self.stage {
+            Stage::User => match k.code {
+                KeyCode::Enter if !self.user.trim().is_empty() => {
+                    self.user = self.user.trim().to_string();
+                    self.login();
+                }
+                KeyCode::Backspace => {
+                    self.user.pop();
+                }
+                KeyCode::Char('u') if ctrl => self.user.clear(),
+                KeyCode::Char(c) if !ctrl && self.user.len() < MAX_INPUT => {
+                    self.user.push(c);
+                    self.poke(Poke::Key);
+                }
+                _ => {}
+            },
+            Stage::Answer => match k.code {
+                KeyCode::Enter => {
+                    let answer = std::mem::replace(&mut self.answer, Zeroizing::new(String::new()));
+                    self.stage = Stage::Waiting;
+                    self.send(ToGreetd::Answer(answer));
+                }
+                KeyCode::Backspace => {
+                    self.answer.pop();
+                }
+                KeyCode::Char('u') if ctrl => self.answer.clear(),
+                KeyCode::Char(c) if !ctrl && self.answer.len() < MAX_INPUT => {
+                    self.answer.push(c);
+                    self.poke(Poke::Key);
+                }
+                _ => {}
+            },
+            Stage::Waiting | Stage::Starting => {}
+        }
+        None
+    }
+
+    fn on_greetd(&mut self, msg: FromGreetd) -> Option<Outcome> {
+        match msg {
+            FromGreetd::Prompt { text, secret } => {
+                self.prompt = Some((text, secret));
+                self.stage = Stage::Answer;
+            }
+            FromGreetd::Info(t) => self.message(t, Color::Cyan),
+            FromGreetd::PamError(t) => self.message(t, Color::Red),
+            FromGreetd::AuthFailed(t) => {
+                self.message(format!("login failed: {t}"), Color::Red);
+                self.poke(Poke::AuthFailed);
+                self.prompt = None;
+                // Ask again for the same user.
+                self.login();
+            }
+            FromGreetd::LoggedIn => {
+                let Some(session) = self.sessions.get(self.selected).cloned() else {
+                    self.message("no session to start".into(), Color::Red);
+                    self.cancel_to_user();
+                    return None;
+                };
+                self.poke(Poke::AuthOk);
+                self.remember.save(&self.user, &session.id);
+                let wrapper = self.cfg.x_wrapper_args().unwrap_or_default();
+                let cmd = session.command(&wrapper);
+                let env = vec![
+                    format!("XDG_SESSION_TYPE={}", session.kind.label()),
+                    format!("XDG_SESSION_DESKTOP={}", session.id),
+                ];
+                self.stage = Stage::Starting;
+                self.prompt = Some((format!("starting {}…", session.name), false));
+                self.send(ToGreetd::Start { cmd, env });
+            }
+            FromGreetd::Started => {
+                let session = &self.sessions[self.selected];
+                let wrapper = self.cfg.x_wrapper_args().unwrap_or_default();
+                return Some(Outcome::Started(session.command(&wrapper)));
+            }
+            FromGreetd::Failed(t) => {
+                self.message(t, Color::Red);
+                self.answer = Zeroizing::new(String::new());
+                self.prompt = None;
+                self.stage = Stage::User;
+            }
+        }
+        None
+    }
+
+    fn draw(&mut self, f: &mut Frame) {
+        let area = f.area();
+        let buf = f.buffer_mut();
+        for (cfg, pane) in &mut self.panes {
+            pane.render(pane_rect(cfg, area), buf, &self.renderer);
+        }
+
+        let w = 52.min(area.width);
+        let h = (8 + MAX_MESSAGES as u16).min(area.height);
+        let rect = Rect::new(
+            area.x + (area.width - w) / 2,
+            area.y + (area.height - h) / 2,
+            w,
+            h,
+        );
+        f.render_widget(Clear, rect);
+
+        let dim = Style::new().fg(Color::DarkGray);
+        let bold = Style::new().add_modifier(Modifier::BOLD);
+        let cursor = |on: bool| if on { "▏" } else { "" };
+        let mut lines = vec![Line::from(vec![
+            Span::styled("user     ", dim),
+            Span::styled(self.user.clone(), bold),
+            Span::raw(cursor(self.stage == Stage::User)),
+        ])];
+        match &self.prompt {
+            Some((text, secret)) => {
+                let shown = if *secret {
+                    "•".repeat(self.answer.chars().count())
+                } else {
+                    self.answer.to_string()
+                };
+                lines.push(Line::from(vec![
+                    Span::styled(format!("{} ", text.trim()), dim),
+                    Span::raw(shown),
+                    Span::raw(cursor(self.stage == Stage::Answer)),
+                ]));
+            }
+            None if self.stage == Stage::Waiting => lines.push(Line::styled("…", dim)),
+            None => lines.push(Line::raw("")),
+        }
+        let session = self
+            .sessions
+            .get(self.selected)
+            .map_or("(none)".to_string(), |s| s.label());
+        lines.push(Line::raw(""));
+        lines.push(Line::from(vec![
+            Span::styled("session  ", dim),
+            Span::raw("◂ "),
+            Span::styled(session, bold),
+            Span::raw(" ▸"),
+        ]));
+        lines.push(Line::raw(""));
+        for (text, color) in &self.messages {
+            lines.push(Line::styled(text.clone(), Style::new().fg(*color)));
+        }
+        let title = format!(" {} ", self.hostname);
+        let hint = " ←/→ session · esc back ";
+        f.render_widget(
+            Paragraph::new(lines).block(
+                Block::bordered()
+                    .title(title)
+                    .title_bottom(Line::styled(hint, dim).right_aligned()),
+            ),
+            rect,
+        );
+    }
+}
+
+fn pane_rect(p: &PaneConfig, area: Rect) -> Rect {
+    let pct = |v: u16, of: u16| (v as u32 * of as u32 / 100) as u16;
+    let x0 = pct(p.x, area.width);
+    let y0 = pct(p.y, area.height);
+    let x1 = pct(p.x + p.w, area.width);
+    let y1 = pct(p.y + p.h, area.height);
+    Rect::new(area.x + x0, area.y + y0, x1 - x0, y1 - y0)
+}
+
+fn hostname() -> String {
+    std::fs::read_to_string("/etc/hostname")
+        .ok()
+        .and_then(|s| s.lines().next().map(|l| l.trim().to_string()))
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "jojessgreet".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pane_rects_tile_without_gaps() {
+        let area = Rect::new(0, 0, 241, 67);
+        let l = pane_rect(&PaneConfig::new("life", 0, 0, 25, 50), area);
+        let r = pane_rect(&PaneConfig::new("life", 25, 0, 75, 50), area);
+        assert_eq!(l.right(), r.x);
+        assert_eq!(l.width + r.width, 241);
+        let full = pane_rect(&PaneConfig::new("life", 0, 0, 100, 100), area);
+        assert_eq!(full, area);
+    }
+}
