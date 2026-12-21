@@ -357,14 +357,9 @@ impl App {
             pane.render(rect, f.buffer_mut(), &self.renderer);
         }
 
-        let w = 52.min(area.width);
         let h = (8 + MAX_MESSAGES as u16).min(area.height);
-        let rect = Rect::new(
-            area.x + (area.width - w) / 2,
-            area.y + (area.height - h) / 2,
-            w,
-            h,
-        );
+        let (x, w) = login_span(&self.cfg.login, area);
+        let rect = Rect::new(x, area.y + (area.height - h) / 2, w, h);
         f.render_widget(Clear, rect);
 
         let dim = Style::new().fg(Color::DarkGray);
@@ -423,6 +418,20 @@ fn pane_rect(p: &PaneConfig, area: Rect) -> Rect {
     Rect::new(area.x + x0, area.y + y0, x1 - x0, y1 - y0)
 }
 
+/// The login box's x and width: the configured percent span (rounded like
+/// panes, so it lines up with their edges) minus `pad` cells each side. Too
+/// narrow (under MIN_LOGIN_W) and it falls back to a centred box.
+fn login_span(l: &crate::config::LoginConfig, area: Rect) -> (u16, u16) {
+    const MIN_LOGIN_W: u16 = 30;
+    let span = pane_rect(&PaneConfig::new("login", l.x, 0, l.w, 100), area);
+    let w = span.width.saturating_sub(2 * l.pad);
+    if w >= MIN_LOGIN_W {
+        return (span.x + l.pad, w);
+    }
+    let w = 52.min(area.width);
+    (area.x + (area.width - w) / 2, w)
+}
+
 fn hostname() -> String {
     std::fs::read_to_string("/etc/hostname")
         .ok()
@@ -434,6 +443,21 @@ fn hostname() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn login_box_sits_between_side_panes_with_padding() {
+        let l = crate::config::LoginConfig::default();
+        for area in [Rect::new(0, 0, 174, 49), Rect::new(0, 0, 240, 67)] {
+            let left = pane_rect(&PaneConfig::new("life", 10, 10, 25, 25), area);
+            let right = pane_rect(&PaneConfig::new("life", 70, 10, 25, 25), area);
+            let (x, w) = login_span(&l, area);
+            assert_eq!(x, left.right() + 2, "{area:?}");
+            assert_eq!(x + w + 2, right.x, "{area:?}");
+        }
+        // Tiny terminal: centred fallback, never wider than the screen.
+        let (x, w) = login_span(&l, Rect::new(0, 0, 40, 20));
+        assert!(x + w <= 40);
+    }
 
     #[test]
     fn pane_rects_tile_without_gaps() {

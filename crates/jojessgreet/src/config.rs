@@ -26,6 +26,7 @@ pub struct Config {
     /// Where remembered users/sessions live.
     pub cache_dir: String,
     pub display: DisplayConfig,
+    pub login: LoginConfig,
     #[serde(rename = "pane")]
     pub panes: Vec<PaneConfig>,
 }
@@ -53,6 +54,28 @@ impl Default for DisplayConfig {
             mirror: true,
             span: false,
             mode: "1920x1080".into(),
+        }
+    }
+}
+
+/// The login box: horizontal span in percent of the screen (like panes),
+/// trimmed by `pad` cells on each side; its height fits its contents and it
+/// is centred vertically.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct LoginConfig {
+    pub x: u16,
+    pub w: u16,
+    pub pad: u16,
+}
+
+impl Default for LoginConfig {
+    fn default() -> Self {
+        // Between the left panes (ending at 35%) and the right ones (from 70%).
+        LoginConfig {
+            x: 35,
+            w: 35,
+            pad: 2,
         }
     }
 }
@@ -107,6 +130,7 @@ impl Default for Config {
             fps: 30,
             cache_dir: "/var/cache/jojessgreet".into(),
             display: DisplayConfig::default(),
+            login: LoginConfig::default(),
             // The 4-pane sketch. Matrix and doom fire will take the bottom
             // slots once they exist.
             panes: vec![
@@ -114,7 +138,10 @@ impl Default for Config {
                 PaneConfig::new("matrix", 70, 10, 25, 25),
                 PaneConfig::new("plasma", 10, 65, 25, 25),
                 PaneConfig::new("fire", 70, 65, 25, 25),
-                PaneConfig::new("fire", 37, 65, 26, 25),
+                PaneConfig {
+                    file: Some("ariajojess".into()),
+                    ..PaneConfig::new("gif", 37, 65, 26, 25)
+                },
             ],
         }
     }
@@ -187,6 +214,19 @@ impl Config {
             }
             ok_anim && ok_glyphs && ok_file
         });
+        if cfg.login.x > 100 || cfg.login.w == 0 || cfg.login.x + cfg.login.w > 100 {
+            warnings.push(format!(
+                "bad login x/w ({}, {}); using {}, {}",
+                cfg.login.x,
+                cfg.login.w,
+                LoginConfig::default().x,
+                LoginConfig::default().w
+            ));
+            cfg.login = LoginConfig {
+                pad: cfg.login.pad,
+                ..LoginConfig::default()
+            };
+        }
         for p in &mut cfg.panes {
             p.x = p.x.min(100);
             p.y = p.y.min(100);

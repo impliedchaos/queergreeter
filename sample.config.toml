@@ -41,6 +41,14 @@ span = false
 # if none has it, every display uses its own preferred mode.
 mode = "1920x1080"
 
+[login]
+# The login box's horizontal span in percent of the screen (like panes), minus
+# pad cells on each side. Default: between the left panes (ending at 35%) and
+# the right ones (starting at 70%), 2 cells clear of each.
+x = 35
+w = 35
+pad = 2
+
 # Panes: an animation in a rectangle given in percent of the screen. Panes may
 # sit under the login box, which is drawn on top with a blank background.
 # anim:   life | plasma | fire | matrix | gif
@@ -81,7 +89,8 @@ h = 25
 
 # Below the login box, between the lower two.
 [[pane]]
-anim = "fire"
+anim = "gif"
+file = "ariajojess"
 x = 37
 y = 65
 w = 26
