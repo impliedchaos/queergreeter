@@ -91,15 +91,14 @@ build with sudo).
 ```sh
 ./install.sh --dry-run        # what it would do
 ./install.sh                  # build as you, install with sudo
-./install.sh --with-config    # also create /etc/jojessgreet/config.toml if missing
-./install.sh --update-config  # replace it with sample.config.toml (old one backed up)
+./install.sh --keep-config    # leave /etc/jojessgreet/config.toml as it is
 ./install.sh --uninstall      # remove /opt/jojessgreet (config kept)
 ```
 
 The installed greeter reads **only `/etc/jojessgreet/config.toml`** (or its
 built-in defaults when there is none), never `sample.config.toml`; only the
 test scripts use the sample. `install.sh` ends by saying whether `/etc`
-matches the sample, and `--update-config` stages it (with a timestamped
+matches the sample. By default it stages the sample there (with a timestamped
 backup of the old one, after checking it).
 
 Per-host overrides: **`hosts/<hostname>.toml`** holds only what differs on that

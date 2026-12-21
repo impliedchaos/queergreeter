@@ -2,7 +2,7 @@
 # Every key is optional; these are the defaults. A broken file falls back to
 # defaults (with a warning on screen) instead of locking you out.
 #
-# Per-host overrides: install.sh --update-config / --with-config deploys this
+# Per-host overrides: install.sh (unless --keep-config) deploys this
 # file with hosts/<hostname>.toml (next to this file in the repo; hostname =
 # `uname -n` up to the first dot, or JGREET_HOST) laid over it. Put only what
 # differs per machine there; see hosts/README.md. Preview the result with

@@ -1,7 +1,7 @@
 # hosts/
 
-Per-host overrides for the deployed config. `install.sh` (with
-`--update-config` or `--with-config`) deploys `sample.config.toml` with
+Per-host overrides for the deployed config. `install.sh` (unless run
+with `--keep-config`) deploys `sample.config.toml` with
 `hosts/<hostname>.toml` laid over it, where `<hostname>` is `uname -n` up to
 the first dot (`JGREET_HOST=name ./install.sh ...` picks another file).
 
