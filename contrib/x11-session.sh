@@ -1,56 +1,28 @@
 #!/bin/sh
 # The X client for the greeter's own X server (run by xinit): set up the
-# monitors, then a kiosk i3 that runs $JGREET_CMD fullscreen and exits with it.
+# monitors from the [display] section of the config, then a kiosk i3 that runs
+# the greeter in alacritty, fullscreen, and quits X when it exits.
 #
-#   JGREET_CMD      command to run (required), e.g.
-#                   "alacritty -e /usr/local/bin/jojessgreet"
-#   JGREET_PRIMARY  xrandr output name (default DisplayPort-2)
-#   JGREET_MODE     wanted mode (default 1920x1080)
-#   JGREET_MIRROR   1 = same picture on every display that has JGREET_MODE,
-#                   0 = primary only (default 1)
-#
-# xrandr names differ from the kernel's: DisplayPort-2 here is DRM's DP-3.
+#   JGREET_BIN     greeter binary   (default /usr/local/bin/jojessgreet)
+#   JGREET_CONFIG  config file      (default /etc/jojessgreet/config.toml)
+#   JGREET_ARGS    extra greeter arguments, e.g. --mock
+#   JGREET_CMD     full command to run instead of alacritty + greeter
 set -u
 
-PRIMARY=${JGREET_PRIMARY:-DisplayPort-2}
-MODE=${JGREET_MODE:-1920x1080}
-MIRROR=${JGREET_MIRROR:-1}
+JGREET_BIN=${JGREET_BIN:-/usr/local/bin/jojessgreet}
+JGREET_CONFIG=${JGREET_CONFIG:-/etc/jojessgreet/config.toml}
+JGREET_ARGS=${JGREET_ARGS:-}
+JGREET_CMD=${JGREET_CMD:-"alacritty -e '$JGREET_BIN' --config '$JGREET_CONFIG' $JGREET_ARGS"}
 HERE=$(dirname "$(readlink -f "$0")")
 
-query=$(xrandr --query)
-
-# Modes offered by output $1.
-modes_of() {
-    printf '%s\n' "$query" | awk -v o="$1" '
-        $1 == o { on = 1; next }
-        /^[^ ]/ { on = 0 }
-        on      { print $1 }'
-}
-
-has_mode() { modes_of "$1" | grep -qx "$2"; }
-
-connected=$(printf '%s\n' "$query" | awk '/ connected/ { print $1 }')
-
-# Primary missing? Use the first connected output instead.
-printf '%s\n' "$connected" | grep -qx "$PRIMARY" || PRIMARY=$(printf '%s\n' "$connected" | head -n1)
-
-if has_mode "$PRIMARY" "$MODE"; then
-    set -- --output "$PRIMARY" --primary --mode "$MODE" --pos 0x0
+# Monitors: jojessgreet prints one xrandr argument per line (names and modes
+# never contain whitespace). On any failure keep X's own layout and go on.
+if args=$(xrandr --query | "$JGREET_BIN" --config "$JGREET_CONFIG" --xrandr-plan); then
+    # shellcheck disable=SC2086  # word splitting is the point here
+    xrandr $args || echo "jojessgreet: xrandr failed; keeping current layout" >&2
 else
-    set -- --output "$PRIMARY" --primary --auto --pos 0x0
-    MODE=""
+    echo "jojessgreet: no monitor plan; keeping current layout" >&2
 fi
-
-for o in $connected; do
-    [ "$o" = "$PRIMARY" ] && continue
-    if [ "$MIRROR" = 1 ] && [ -n "$MODE" ] && has_mode "$o" "$MODE"; then
-        set -- "$@" --output "$o" --mode "$MODE" --same-as "$PRIMARY"
-    else
-        set -- "$@" --output "$o" --off
-    fi
-done
-
-xrandr "$@" || echo "jojessgreet: xrandr failed; continuing with current layout" >&2
 
 export JGREET_CMD
 exec i3 -c "$HERE/i3-greeter.conf"

@@ -1,0 +1,57 @@
+# Shared bits for the scripts/test*.sh launchers. Source, don't run.
+#
+# All tests run the greeter in --mock mode (no greetd, password "mock") with a
+# throwaway config whose cache lives in /tmp. Environment knobs:
+#   JGREET_VT       VT to use for openvt-based tests (each script has a default)
+#   JGREET_PROFILE  override the colour profile: auto | truecolor | 256 | console
+#   JGREET_NOBUILD  set to skip `cargo build --release`
+
+set -eu
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+BIN="$ROOT/target/release/jojessgreet"
+
+die() { echo "${0##*/}: $*" >&2; exit 1; }
+say() { echo "${0##*/}: $*" >&2; }
+
+[ "$(id -u)" -ne 0 ] || die "run as yourself, not root (it calls sudo when it needs to)"
+
+build() {
+    [ -n "${JGREET_NOBUILD:-}" ] && [ -x "$BIN" ] && return
+    say "building release binary"
+    (cd "$ROOT" && cargo build --release -q -p jojessgreet)
+}
+
+# make_config NAME: writes /tmp/jgreet-NAME.toml from sample.config.toml with
+# its cache in /tmp/jgreet-cache-NAME, and prints the path.
+make_config() {
+    cfg="/tmp/jgreet-$1.toml"
+    sed -e "s|^cache_dir = .*|cache_dir = \"/tmp/jgreet-cache-$1\"|" \
+        -e "s|^profile = .*|profile = \"${JGREET_PROFILE:-auto}\"|" \
+        "$ROOT/sample.config.toml" > "$cfg"
+    echo "$cfg"
+}
+
+# Current VT number, so we can switch back afterwards.
+current_vt() { v=$(cat /sys/class/tty/tty0/active 2>/dev/null); v=${v#tty}; echo "${v:-7}"; }
+
+# run_on_vt VT CMD...: run CMD on VT (switching to it), wait, switch back.
+run_on_vt() {
+    vt=$1; shift
+    back=$(current_vt)
+    say "switching to VT $vt (Ctrl-C in the greeter, or log in with 'mock', to come back)"
+    rc=0
+    sudo openvt -c "$vt" -s -w -- "$@" || rc=$?
+    sudo chvt "$back"
+    if [ "$rc" -ne 0 ]; then
+        say "openvt failed (exit $rc). If VT $vt is busy, log out there or set JGREET_VT=<n>."
+    fi
+    return "$rc"
+}
+
+# show_log FILE: print where the log is and its last lines.
+show_log() {
+    [ -s "$1" ] || { say "no log output in $1"; return; }
+    say "log: $1 (last lines below)"
+    tail -n 15 "$1" >&2
+}

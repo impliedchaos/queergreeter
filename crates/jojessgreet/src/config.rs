@@ -30,10 +30,12 @@ pub struct Config {
     pub panes: Vec<PaneConfig>,
 }
 
-/// Monitors, for the Wayland (compositor) launch path. See `display.rs`.
+/// Monitors, for the X11 launch path. See `display.rs`.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct DisplayConfig {
+    /// Main display, by xrandr name (`DisplayPort-2`, not the kernel's `DP-3`).
+    pub primary: String,
     /// Same picture on every connected display.
     pub mirror: bool,
     /// Wanted mode; displays without it are skipped if any has it, else every
@@ -44,6 +46,7 @@ pub struct DisplayConfig {
 impl Default for DisplayConfig {
     fn default() -> Self {
         DisplayConfig {
+            primary: "DisplayPort-2".into(),
             mirror: true,
             mode: "1920x1080".into(),
         }

@@ -11,18 +11,19 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-usage: jojessgreet [--config PATH] [--check | --display-plan | --mock]
+usage: jojessgreet [--config PATH] [--check | --xrandr-plan | --mock]
 
   --config PATH   config file (default /etc/jojessgreet/config.toml)
   --check         print config warnings and the session list, then exit
-  --display-plan  print the monitor plan and a weston.ini for it, then exit
+  --xrandr-plan   read `xrandr --query` on stdin, print xrandr arguments
+                  for the [display] settings, then exit
   --mock          fake greetd (password 'mock'); Ctrl-C quits, and a login
                   prints the command it would have started
   -h, --help      this help";
 
 fn main() -> ExitCode {
     let mut config_path = PathBuf::from(config::DEFAULT_PATH);
-    let (mut check, mut mock, mut display_plan) = (false, false, false);
+    let (mut check, mut mock, mut xrandr_plan) = (false, false, false);
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -32,7 +33,7 @@ fn main() -> ExitCode {
             },
             "--check" => check = true,
             "--mock" => mock = true,
-            "--display-plan" => display_plan = true,
+            "--xrandr-plan" => xrandr_plan = true,
             "-h" | "--help" => {
                 println!("{USAGE}");
                 return ExitCode::SUCCESS;
@@ -42,8 +43,8 @@ fn main() -> ExitCode {
     }
 
     let (cfg, warnings) = config::Config::load(&config_path);
-    if display_plan {
-        return print_display_plan(&cfg, &warnings);
+    if xrandr_plan {
+        return print_xrandr_plan(&cfg, &warnings);
     }
     let mut list = sessions::discover(&sessions::data_dirs());
     list.retain(|s| !cfg.hide_sessions.contains(&s.id));
@@ -84,24 +85,29 @@ fn main() -> ExitCode {
     }
 }
 
-fn print_display_plan(cfg: &config::Config, warnings: &[String]) -> ExitCode {
+fn print_xrandr_plan(cfg: &config::Config, warnings: &[String]) -> ExitCode {
     for w in warnings {
-        eprintln!("warning: {w}");
+        eprintln!("jojessgreet: warning: {w}");
     }
-    let connectors = display::probe(std::path::Path::new("/sys/class/drm"));
-    let plan = display::plan(&connectors, cfg.display.mirror, &cfg.display.mode);
-    eprintln!("mirror = {}, mode = {}", cfg.display.mirror, cfg.display.mode);
-    for (c, role) in &plan.outputs {
-        eprintln!("  {}-{:<12} {:?}", c.card, c.name, role);
+    let mut query = String::new();
+    if let Err(e) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut query) {
+        eprintln!("jojessgreet: can't read xrandr output: {e}");
+        return ExitCode::FAILURE;
     }
-    match plan.device() {
-        Some(dev) => eprintln!("device: {dev}"),
-        None => {
-            eprintln!("no connected displays");
-            return ExitCode::FAILURE;
-        }
+    let d = &cfg.display;
+    let plan = display::plan(&display::parse_xrandr(&query), &d.primary, d.mirror, &d.mode);
+    for (name, role) in &plan {
+        eprintln!("jojessgreet: {name}: {role:?}");
     }
-    print!("{}", plan.weston_ini());
+    let args = display::xrandr_args(&plan);
+    if args.is_empty() {
+        eprintln!("jojessgreet: no connected displays in xrandr output");
+        return ExitCode::FAILURE;
+    }
+    // One per line: output names and modes never contain whitespace.
+    for a in args {
+        println!("{a}");
+    }
     ExitCode::SUCCESS
 }
 
