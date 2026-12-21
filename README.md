@@ -30,7 +30,8 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**, or run
 
 - Works end to end in `--mock` mode (fake greetd) in a terminal, on the
   bare console, under X11 and under cage/Xwayland.
-- **Not yet run under real greetd.** The greetd changeover is on hold.
+- **Runs under real greetd:** the X11 path (`jojessgreet-x11`) boots and
+  logs into i3 on niwaishi. TTY and Wayland are tested in mock mode only.
 - `./install.sh` installs to `/opt/jojessgreet` (try `--dry-run` first);
   it never edits `/etc/greetd`, it prints the lines to use.
 

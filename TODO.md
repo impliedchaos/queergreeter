@@ -10,8 +10,9 @@
   - never edits /etc/greetd; prints the [default_session] lines; uninstall
     refuses while greetd still points at /opt/jojessgreet
 - [x] alacritty config for the greeter (contrib/alacritty.toml)
-- [ ] first real install + greetd run (check TERM on the TTY path, rootless
-  Xorg as _greetd, cage seat via logind)
+- [x] first real install + greetd run: X11 path works (rootless Xorg as
+  _greetd, login into i3), 2026-12-21
+- [ ] still untested under greetd: TERM on the TTY path, cage seat via logind
 
 ## Launch modes
 jojessgreet is a **greetd greeter only**: greetd is a required dependency
@@ -22,7 +23,7 @@ Display paths, all launched by greetd:
 - [ ] **TTY**: `jojessgreet` directly on greetd's VT (16-colour console)
 - [ ] **X11**: xinit + contrib/x11-session.sh + kiosk i3 + alacritty (tested)
 - [ ] **XWayland**: X apps under a small Wayland compositor (e.g. cage)
-- [ ] greetd changeover is ON HOLD until JojessF says go (GREET.N, 2026-12-20)
+- [x] greetd changeover: live on niwaishi since 2026-12-21 (jojessgreet-x11 → i3 login works)
 - [ ] install.sh checks greetd is installed and prints the greetd
       `[default_session]` snippet for each path instead of editing
       /etc/greetd itself
