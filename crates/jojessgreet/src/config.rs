@@ -26,7 +26,6 @@ pub struct Config {
     /// Where remembered users/sessions live.
     pub cache_dir: String,
     pub display: DisplayConfig,
-    pub login: LoginConfig,
     #[serde(rename = "pane")]
     pub panes: Vec<PaneConfig>,
 }
@@ -58,28 +57,6 @@ impl Default for DisplayConfig {
     }
 }
 
-/// The login box: horizontal span in percent of the screen (like panes),
-/// trimmed by `pad` cells on each side; its height fits its contents and it
-/// is centred vertically.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
-#[serde(default, deny_unknown_fields)]
-pub struct LoginConfig {
-    pub x: u16,
-    pub w: u16,
-    pub pad: u16,
-}
-
-impl Default for LoginConfig {
-    fn default() -> Self {
-        // Between the left panes (ending at 35%) and the right ones (from 70%).
-        LoginConfig {
-            x: 35,
-            w: 35,
-            pad: 2,
-        }
-    }
-}
-
 /// A pane, positioned in percent of the screen (0..=100). Panes may run under
 /// the login box; the box is drawn on top with a blank background.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -105,6 +82,16 @@ fn yes() -> bool {
 }
 
 impl PaneConfig {
+    /// The login box when a config has none: the middle of a 3 x 3 grid.
+    pub(crate) fn login_default() -> Self {
+        PaneConfig::new("login", 40, 40, 20, 20)
+    }
+
+    /// The login box's place, as given by the one `anim = "login"` pane.
+    pub fn is_login(&self) -> bool {
+        self.anim == "login"
+    }
+
     pub(crate) fn new(anim: &str, x: u16, y: u16, w: u16, h: u16) -> Self {
         PaneConfig {
             anim: anim.into(),
@@ -130,18 +117,22 @@ impl Default for Config {
             fps: 30,
             cache_dir: "/var/cache/jojessgreet".into(),
             display: DisplayConfig::default(),
-            login: LoginConfig::default(),
             // The 4-pane sketch. Matrix and doom fire will take the bottom
             // slots once they exist.
+            // A 3 x 3 grid with 10% gaps: tiles at 10/40/70%, 20% each.
             panes: vec![
-                PaneConfig::new("life", 10, 10, 25, 25),
-                PaneConfig::new("matrix", 70, 10, 25, 25),
-                PaneConfig::new("plasma", 10, 65, 25, 25),
-                PaneConfig::new("fire", 70, 65, 25, 25),
+                PaneConfig::new("life", 10, 10, 20, 20),
+                PaneConfig::new("fire", 40, 10, 20, 20),
+                PaneConfig::new("matrix", 70, 10, 20, 20),
+                PaneConfig::new("matrix", 10, 40, 20, 20),
+                PaneConfig::login_default(),
+                PaneConfig::new("plasma", 70, 40, 20, 20),
+                PaneConfig::new("plasma", 10, 70, 20, 20),
                 PaneConfig {
                     file: Some("jojessaria".into()),
-                    ..PaneConfig::new("gif", 37, 65, 26, 25)
+                    ..PaneConfig::new("gif", 40, 70, 20, 20)
                 },
+                PaneConfig::new("fire", 70, 70, 20, 20),
             ],
         }
     }
@@ -196,7 +187,7 @@ impl Config {
             cfg.display.mode = DisplayConfig::default().mode;
         }
         cfg.panes.retain(|p| {
-            let ok_anim = matches!(p.anim.as_str(), "life" | "plasma" | "fire" | "matrix" | "gif");
+            let ok_anim = matches!(p.anim.as_str(), "life" | "plasma" | "fire" | "matrix" | "gif" | "login");
             let ok_file = p.anim != "gif" || p.file.as_deref().is_some_and(clip_ref_ok);
             let ok_glyphs = p
                 .glyphs
@@ -214,24 +205,21 @@ impl Config {
             }
             ok_anim && ok_glyphs && ok_file
         });
-        if cfg.login.x > 100 || cfg.login.w == 0 || cfg.login.x + cfg.login.w > 100 {
-            warnings.push(format!(
-                "bad login x/w ({}, {}); using {}, {}",
-                cfg.login.x,
-                cfg.login.w,
-                LoginConfig::default().x,
-                LoginConfig::default().w
-            ));
-            cfg.login = LoginConfig {
-                pad: cfg.login.pad,
-                ..LoginConfig::default()
-            };
-        }
         for p in &mut cfg.panes {
             p.x = p.x.min(100);
             p.y = p.y.min(100);
             p.w = p.w.min(100 - p.x);
             p.h = p.h.min(100 - p.y);
+        }
+        // Exactly one login pane: none -> the default one, extras dropped.
+        let logins = cfg.panes.iter().filter(|p| p.anim == "login").count();
+        if logins == 0 {
+            warnings.push("no pane with anim = \"login\"; using a centred one".into());
+            cfg.panes.push(PaneConfig::login_default());
+        } else if logins > 1 {
+            warnings.push(format!("{logins} panes with anim = \"login\"; using the first"));
+            let mut seen = false;
+            cfg.panes.retain(|p| p.anim != "login" || !std::mem::replace(&mut seen, true));
         }
         (cfg, warnings)
     }
@@ -286,7 +274,7 @@ mod tests {
         let (cfg, warnings) = Config::parse(text);
         assert!(warnings.is_empty(), "{warnings:?}");
         assert_eq!(cfg.default_session, "i3");
-        assert_eq!(cfg.panes.len(), 5);
+        assert_eq!(cfg.panes.len(), 9);
     }
 
     #[test]
@@ -329,6 +317,20 @@ mod tests {
             cfg.clip_path("cat"),
             std::path::Path::new("/var/cache/jojessgreet/clips/cat.jgclip")
         );
+    }
+
+    #[test]
+    fn exactly_one_login_pane() {
+        let pane = |a: &str| format!("[[pane]]\nanim = \"{a}\"\nx = 0\ny = 0\nw = 10\nh = 10\n");
+        let (cfg, w) = Config::parse(&pane("life"));
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert_eq!(cfg.panes.iter().filter(|p| p.is_login()).count(), 1);
+        let (cfg, w) = Config::parse(&(pane("login") + &pane("login") + &pane("fire")));
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert_eq!(cfg.panes.iter().filter(|p| p.is_login()).count(), 1);
+        assert_eq!(cfg.panes.len(), 2);
+        let (_, w) = Config::parse(&(pane("login") + &pane("fire")));
+        assert!(w.is_empty(), "{w:?}");
     }
 
     #[test]

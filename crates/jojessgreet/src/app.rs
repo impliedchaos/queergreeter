@@ -82,6 +82,7 @@ impl App {
         } else {
             cfg.panes
                 .iter()
+                .filter(|p| !p.is_login())
                 .filter_map(|p| {
                     let glyphs = p.glyphs.as_deref().and_then(GlyphSet::from_name);
                     let anim: Box<dyn jgreet_anim::Animation> = if p.anim == "gif" {
@@ -357,10 +358,13 @@ impl App {
             pane.render(rect, f.buffer_mut(), &self.renderer);
         }
 
-        let h = (8 + MAX_MESSAGES as u16).min(area.height);
-        let (x, w) = login_span(&self.cfg.login, area);
-        let rect = Rect::new(x, area.y + (area.height - h) / 2, w, h);
+        let login = self.cfg.panes.iter().find(|p| p.is_login()).cloned();
+        let rect = login_rect(&login.unwrap_or_else(PaneConfig::login_default), area);
         f.render_widget(Clear, rect);
+        // Rows inside the border: drop the spacer lines first, then old
+        // messages, when the box is short.
+        let inner_h = rect.height.saturating_sub(2) as usize;
+        let roomy = inner_h >= 5 + self.messages.len().max(1);
 
         let dim = Style::new().fg(Color::DarkGray);
         let bold = Style::new().add_modifier(Modifier::BOLD);
@@ -390,15 +394,21 @@ impl App {
             .sessions
             .get(self.selected)
             .map_or("(none)".to_string(), |s| s.label());
-        lines.push(Line::raw(""));
+        if roomy {
+            lines.push(Line::raw(""));
+        }
         lines.push(Line::from(vec![
             Span::styled("session  ", dim),
             Span::raw("◂ "),
             Span::styled(session, bold),
             Span::raw(" ▸"),
         ]));
-        lines.push(Line::raw(""));
-        for (text, color) in &self.messages {
+        if roomy {
+            lines.push(Line::raw(""));
+        }
+        let room = inner_h.saturating_sub(lines.len());
+        let skip = self.messages.len().saturating_sub(room);
+        for (text, color) in self.messages.iter().skip(skip) {
             lines.push(Line::styled(text.clone(), Style::new().fg(*color)));
         }
         let title = format!(" {} ", self.hostname);
@@ -418,18 +428,27 @@ fn pane_rect(p: &PaneConfig, area: Rect) -> Rect {
     Rect::new(area.x + x0, area.y + y0, x1 - x0, y1 - y0)
 }
 
-/// The login box's x and width: the configured percent span (rounded like
-/// panes, so it lines up with their edges) minus `pad` cells each side. Too
-/// narrow (under MIN_LOGIN_W) and it falls back to a centred box.
-fn login_span(l: &crate::config::LoginConfig, area: Rect) -> (u16, u16) {
+/// The login box: its pane's rectangle, grown (around its centre, inside the
+/// screen) to at least MIN_LOGIN_W x MIN_LOGIN_H so it stays usable.
+fn login_rect(p: &PaneConfig, area: Rect) -> Rect {
     const MIN_LOGIN_W: u16 = 30;
-    let span = pane_rect(&PaneConfig::new("login", l.x, 0, l.w, 100), area);
-    let w = span.width.saturating_sub(2 * l.pad);
-    if w >= MIN_LOGIN_W {
-        return (span.x + l.pad, w);
+    const MIN_LOGIN_H: u16 = 5;
+    let r = pane_rect(p, area);
+    let (x, w) = grow(r.x, r.width, MIN_LOGIN_W, area.x, area.width);
+    let (y, h) = grow(r.y, r.height, MIN_LOGIN_H, area.y, area.height);
+    Rect::new(x, y, w, h)
+}
+
+/// Grows the span `pos..pos+len` to `min` (at most `size`) around its centre,
+/// kept inside `start..start+size`.
+fn grow(pos: u16, len: u16, min: u16, start: u16, size: u16) -> (u16, u16) {
+    if len >= min || size == 0 {
+        return (pos, len);
     }
-    let w = 52.min(area.width);
-    (area.x + (area.width - w) / 2, w)
+    let new = min.min(size);
+    let mid = pos as i32 + len as i32 / 2;
+    let lo = (mid - new as i32 / 2).clamp(start as i32, (start + size - new) as i32);
+    (lo as u16, new)
 }
 
 fn hostname() -> String {
@@ -445,18 +464,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn login_box_sits_between_side_panes_with_padding() {
-        let l = crate::config::LoginConfig::default();
-        for area in [Rect::new(0, 0, 174, 49), Rect::new(0, 0, 240, 67)] {
-            let left = pane_rect(&PaneConfig::new("life", 10, 10, 25, 25), area);
-            let right = pane_rect(&PaneConfig::new("life", 70, 10, 25, 25), area);
-            let (x, w) = login_span(&l, area);
-            assert_eq!(x, left.right() + 2, "{area:?}");
-            assert_eq!(x + w + 2, right.x, "{area:?}");
-        }
-        // Tiny terminal: centred fallback, never wider than the screen.
-        let (x, w) = login_span(&l, Rect::new(0, 0, 40, 20));
-        assert!(x + w <= 40);
+    fn login_box_uses_its_pane_and_grows_when_tiny() {
+        let area = Rect::new(0, 0, 174, 49);
+        let p = PaneConfig::login_default();
+        assert_eq!(login_rect(&p, area), pane_rect(&p, area));
+        // 2% x 2% is far too small: grown around its centre, inside the screen.
+        let tiny = PaneConfig::new("login", 98, 50, 2, 2);
+        let r = login_rect(&tiny, area);
+        assert_eq!((r.width, r.height), (30, 5));
+        assert!(r.right() <= area.right() && r.bottom() <= area.bottom());
+        let r = login_rect(&tiny, Rect::new(0, 0, 10, 3));
+        assert_eq!((r.width, r.height), (10, 3));
     }
 
     #[test]
