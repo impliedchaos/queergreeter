@@ -28,7 +28,9 @@ Display paths, all launched by greetd:
       /etc/greetd itself
 
 ## Graphics
-- [ ] GIF/still-image panes via an offline pre-render tool (see docs/PANES.md)
+- [x] GIF panes via jgreet-prerender (docs/PANES.md)
+- [ ] still images (PNG) in jgreet-prerender
+- [ ] per-pane aspect for clips on the 8x8 console font
 - [x] doom fire (`anim = "fire"`)
-- [ ] matrix animation
+- [x] matrix animation
 - [ ] password length hiding option (currently one dot per character)

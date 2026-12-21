@@ -5,8 +5,10 @@
 //! Animations are decoration: they never see keystroke contents, only that a
 //! key was pressed ([`Poke`]).
 
+pub mod clip;
 pub mod fire;
 pub mod life;
+pub mod matrix;
 pub mod plasma;
 pub mod rng;
 
@@ -14,8 +16,10 @@ use jgreet_render::{GlyphSet, Pixels, Renderer, Rgb};
 use ratatui_core::buffer::Buffer;
 use ratatui_core::layout::Rect;
 
+pub use clip::{Clip, ClipPlayer};
 pub use fire::Fire;
 pub use life::Life;
+pub use matrix::Matrix;
 pub use plasma::Plasma;
 pub use rng::Rng;
 
@@ -48,6 +52,7 @@ pub fn by_name(name: &str, rng: &mut Rng, glyphs: Option<GlyphSet>) -> Option<Bo
     Some(match name {
         "life" => Box::new(Life::new(rng.fork())),
         "fire" => Box::new(Fire::new(rng.fork())),
+        "matrix" => Box::new(Matrix::new(rng.fork(), glyphs.unwrap_or(GlyphSet::Braille))),
         "plasma" => Box::new(Plasma::new(glyphs.unwrap_or(GlyphSet::Blocks))),
         _ => return None,
     })

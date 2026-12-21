@@ -9,7 +9,7 @@ console.
 
 | Kind | Status | Notes |
 |---|---|---|
-| Procedural animation (`life`, `plasma`, `fire`) | ✅ | Implements `Animation`; computed every frame. |
+| Procedural animation (`life`, `plasma`, `fire`, `matrix`) | ✅ | Implements `Animation`; computed every frame. |
 | Pre-rendered GIF / still image | 🧪 planned | Frames matched to cells ahead of time by a separate tool; the greeter only plays them back. |
 | Other terminal programs (cmatrix, cava, …) | 🚫 not planned | Would need a pty + terminal emulator inside the greeter, running arbitrary programs as `_greetd` on the login screen. Port the effect as an `Animation` instead. |
 
@@ -19,7 +19,7 @@ In `/etc/jojessgreet/config.toml` (see `sample.config.toml`):
 
 ```toml
 [[pane]]
-anim = "plasma"      # life | plasma | fire
+anim = "plasma"      # life | plasma | fire | matrix | gif
 x = 75               # left edge, percent of screen width
 y = 0                # top edge, percent of screen height
 w = 25               # width, percent
@@ -104,15 +104,40 @@ Rules:
 - **Clamp `dt`** (e.g. to 0.1 s) so a stalled frame doesn't fast-forward.
 - Keep `tune` constants at the top with comments, like `life` and `plasma`.
 
-## Planned: GIFs and still images
+## GIFs (`anim = "gif"`)
 
-A separate tool, run by root at install time, will decode a GIF, resize each
-frame to the pane's sub-pixel size (Lanczos3), match cells (with dithering for
-256/16 colours), and write the frames plus their delays to
-`/var/cache/jojessgreet/`, keyed by file, modification time, pane size and
-profile. The greeter only plays the cached cells back, so **no image decoder
-runs on the login screen**. If the cache doesn't match the screen, the pane
-stays blank.
+GIFs are turned into **clips** ahead of time by `jgreet-prerender`, so **no
+image decoder runs on the login screen**. A clip (`.jgclip`) holds plain RGB
+frames and delays at a generous size; the greeter checks it against hard
+limits (1024 px a side, 1000 frames, 64 MiB), fits it into the pane keeping
+its aspect, and matches cells live, so one clip works at any font size, path
+or profile. A missing or bad clip only drops that pane, with a warning.
+
+```sh
+jgreet-prerender cat.gif -o cat.jgclip [--max 240]   # render (writes only to -o)
+jgreet-prerender --preview cat.gif                   # look, as the greeter would draw it
+jgreet-prerender --preview cat.jgclip --profile console --glyphs console --size 60x16
+```
+
+For the installed greeter: put GIFs in `./gif/<name>.gif` in the repo, or
+`/etc/jojessgreet/clips/<name>.gif`; `install.sh` lists and renders each (as
+the greeter user, the file piped in) to
+`/var/cache/jojessgreet/clips/<name>.jgclip`. Then:
+
+```toml
+[[pane]]
+anim = "gif"
+file = "cat"          # or an absolute path to a .jgclip
+x = 40
+y = 0
+w = 20
+h = 30
+glyphs = "all"        # optional; "all" looks best for pictures
+```
+
+Transparent GIF pixels and pure black show the terminal background.
+Sub-pixels are treated as square (true in alacritty; on the 8x8 console font
+they are twice as wide as tall, so clips look squashed there).
 
 ## Credits
 

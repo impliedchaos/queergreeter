@@ -43,7 +43,10 @@ mode = "1920x1080"
 
 # Panes: an animation in a rectangle given in percent of the screen. Panes may
 # sit under the login box, which is drawn on top with a blank background.
-# anim:   life | plasma | fire
+# anim:   life | plasma | fire | matrix | gif
+# file:   for gif only: a clip name, read from <cache_dir>/clips/<name>.jgclip
+#         (install.sh makes these from /etc/jojessgreet/clips/<name>.gif),
+#         or an absolute path to a .jgclip made with jgreet-prerender
 # glyphs: console | blocks | braille | all  (optional; all is the prettiest
 #         and ~17x the work of blocks, so keep it for small panes)
 # border: true | false  (optional, default true: a thin box around the pane)

@@ -20,6 +20,7 @@ use palette::Palette;
 use ratatui_core::buffer::Buffer;
 use ratatui_core::layout::Rect;
 use ratatui_core::style::Color;
+use symbols::Symbol;
 
 /// Turns [`Pixels`] into ratatui cells for one profile. Build once; palettes
 /// are precomputed.
@@ -62,6 +63,7 @@ impl Renderer {
                     continue;
                 }
                 let lab = raw.map(Oklab::from_rgb);
+                // None = black, which must end up as the terminal background.
                 let (ch, fg, bg) = match self.profile {
                     Profile::Truecolor => {
                         let m = matcher::match_cell(&lab, symbols);
@@ -81,34 +83,64 @@ impl Renderer {
                         (ch, console_color(f), console_color(b))
                     }
                 };
-                cell.set_char(ch).set_fg(fg).set_bg(bg);
+                match (fg, bg) {
+                    (None, None) => {
+                        cell.reset();
+                    }
+                    (Some(f), None) => {
+                        cell.set_char(ch).set_fg(f).set_bg(Color::Reset);
+                    }
+                    // Black foreground: Reset there would be the terminal's
+                    // default *text* colour (white specks on edges). Use the
+                    // inverse glyph instead, so black lands in the background.
+                    (None, Some(b)) => match inverse(symbols, ch) {
+                        Some(inv) => {
+                            cell.set_char(inv).set_fg(b).set_bg(Color::Reset);
+                        }
+                        None => {
+                            cell.set_char(ch).set_fg(self.black()).set_bg(b);
+                        }
+                    },
+                    (Some(f), Some(b)) => {
+                        cell.set_char(ch).set_fg(f).set_bg(b);
+                    }
+                }
             }
         }
     }
 }
 
-/// Pure black maps to the terminal's default background, so panes blend in.
-fn rgb_color(c: Rgb) -> Color {
-    if c.is_black() {
-        Color::Reset
-    } else {
-        Color::Rgb(c.r, c.g, c.b)
+impl Renderer {
+    /// An explicit black, for the rare cell with no inverse glyph.
+    fn black(&self) -> Color {
+        match self.profile {
+            Profile::Truecolor => Color::Rgb(0, 0, 0),
+            Profile::Indexed256 => Color::Indexed(16),
+            Profile::Console16 => Color::Black,
+        }
     }
 }
 
-fn indexed_color(i: u8) -> Color {
+/// The glyph with the opposite sub-pixel mask, if the set has one.
+fn inverse(symbols: &[Symbol], ch: char) -> Option<char> {
+    let mask = symbols.iter().find(|s| s.ch == ch)?.mask;
+    symbols.iter().find(|s| s.mask == !mask).map(|s| s.ch)
+}
+
+/// Pure black is `None`: it becomes the terminal's default background.
+fn rgb_color(c: Rgb) -> Option<Color> {
+    (!c.is_black()).then_some(Color::Rgb(c.r, c.g, c.b))
+}
+
+fn indexed_color(i: u8) -> Option<Color> {
     // Index 16 is the cube's black.
-    if i == 16 {
-        Color::Reset
-    } else {
-        Color::Indexed(i)
-    }
+    (i != 16).then_some(Color::Indexed(i))
 }
 
 /// Named colours emit the classic SGR 30-37/90-97 codes the console knows.
-fn console_color(i: u8) -> Color {
-    match i {
-        0 => Color::Reset,
+fn console_color(i: u8) -> Option<Color> {
+    Some(match i {
+        0 => return None,
         1 => Color::Red,
         2 => Color::Green,
         3 => Color::Yellow,
@@ -124,7 +156,7 @@ fn console_color(i: u8) -> Color {
         13 => Color::LightMagenta,
         14 => Color::LightCyan,
         _ => Color::White,
-    }
+    })
 }
 
 #[cfg(test)]
@@ -159,5 +191,41 @@ mod tests {
         buf[(0, 0)].set_char('x');
         r.draw(&px, GlyphSet::Blocks, buf.area, &mut buf);
         assert_eq!(buf[(0, 0)].symbol(), " ");
+    }
+
+    /// Edge cells (part colour, part black) must never get a Reset
+    /// foreground: that is the terminal's default text colour, i.e. white.
+    #[test]
+    fn edges_never_use_default_foreground() {
+        for profile in [Profile::Truecolor, Profile::Indexed256, Profile::Console16] {
+            let r = Renderer::new(profile);
+            for glyphs in [
+                GlyphSet::Console,
+                GlyphSet::Blocks,
+                GlyphSet::Braille,
+                GlyphSet::All,
+            ] {
+                // Every 8-bit pattern of red on black, one per cell.
+                let mut px = Pixels::new(256, 1);
+                for m in 0..256usize {
+                    for bit in 0..8 {
+                        if m & (1 << bit) != 0 {
+                            px.set(m * 2 + bit % 2, bit / 2, Rgb::new(220, 30, 30));
+                        }
+                    }
+                }
+                let mut buf = Buffer::empty(Rect::new(0, 0, 256, 1));
+                r.draw(&px, glyphs, buf.area, &mut buf);
+                for x in 0..256u16 {
+                    let c = &buf[(x, 0)];
+                    let blank = c.symbol() == " ";
+                    assert!(
+                        blank || c.fg != Color::Reset,
+                        "{profile:?} {glyphs:?} pattern {x}: '{}' has a default foreground",
+                        c.symbol()
+                    );
+                }
+            }
+        }
     }
 }

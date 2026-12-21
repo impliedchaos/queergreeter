@@ -25,7 +25,7 @@ fn main() -> io::Result<()> {
 
     // Four corner panes plus fire under the login box.
     let mut rng = Rng::from_time();
-    let mut panes: Vec<Pane> = ["life", "plasma", "plasma", "life", "fire"]
+    let mut panes: Vec<Pane> = ["life", "matrix", "plasma", "fire", "fire"]
         .iter()
         .map(|n| Pane::new(by_name(n, &mut rng, None).expect("known animation")))
         .collect();

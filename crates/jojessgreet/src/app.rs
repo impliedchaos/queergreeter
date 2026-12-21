@@ -76,6 +76,7 @@ impl App {
     ) -> Self {
         let remember = Remember::new(&cfg.cache_dir);
         let mut rng = Rng::from_time();
+        let mut warnings = warnings;
         let panes = if cfg.fps == 0 {
             vec![]
         } else {
@@ -83,7 +84,23 @@ impl App {
                 .iter()
                 .filter_map(|p| {
                     let glyphs = p.glyphs.as_deref().and_then(GlyphSet::from_name);
-                    let anim = jgreet_anim::by_name(&p.anim, &mut rng, glyphs)?;
+                    let anim: Box<dyn jgreet_anim::Animation> = if p.anim == "gif" {
+                        // The only file a pane reads; a bad clip just drops the pane.
+                        let path = cfg.clip_path(p.file.as_deref()?);
+                        match jgreet_anim::Clip::load(&path) {
+                            Ok(clip) => Box::new(jgreet_anim::ClipPlayer::new(
+                                clip,
+                                glyphs.unwrap_or(GlyphSet::Blocks),
+                            )),
+                            Err(e) => {
+                                warnings
+                                    .push(format!("clip {}: {e}; pane skipped", path.display()));
+                                return None;
+                            }
+                        }
+                    } else {
+                        jgreet_anim::by_name(&p.anim, &mut rng, glyphs)?
+                    };
                     Some((p.clone(), Pane::new(anim)))
                 })
                 .collect()

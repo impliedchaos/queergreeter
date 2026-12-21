@@ -36,7 +36,7 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**.
 ## Features
 
 - **Panes:** configurable rectangles (percent of the screen), each running an
-  animation (`life`, `plasma`, `fire`), with optional borders. They may sit under the
+  animation (`life`, `plasma`, `fire`, `matrix`) or a GIF clip, with optional borders. They may sit under the
   login box.
 - **Cell graphics:** animations draw into a 2×4 sub-pixel canvas; each cell
   gets the best glyph and colour pair (Oklab matching, from termimg).
@@ -58,12 +58,14 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**.
 ```
 crates/
   jgreet-render/   cell graphics: Oklab, palettes, glyph sets, matcher
-  jgreet-anim/     Animation trait, panes, life, plasma, fire (+ examples/panes.rs)
+  jgreet-anim/     Animation trait, panes, life, plasma, fire, matrix, clip player
+  jgreet-prerender/  GIF -> .jgclip, plus a terminal preview
   jojessgreet/     the greeter: config, sessions, greetd, remember, UI, display
 contrib/           launchers greetd runs (jojessgreet-x11, jojessgreet-cage),
                    x11-session.sh + i3-greeter.conf (kiosk i3), cage-session.sh,
                    alacritty.toml
 install.sh         install to /opt/jojessgreet
+gif/               GIFs for gif panes (install.sh renders them)
 scripts/           test launchers (mock mode)
 docs/              PANES.md, PACKAGES.md
 sample.config.toml commented config; install as /etc/jojessgreet/config.toml
@@ -87,6 +89,13 @@ build with sudo).
 ./install.sh --with-config    # also create /etc/jojessgreet/config.toml if missing
 ./install.sh --uninstall      # remove /opt/jojessgreet (config kept)
 ```
+
+GIF panes: drop GIFs in **`./gif/<name>.gif`** (or `/etc/jojessgreet/clips/`;
+same name in both, `/etc` wins). Each install lists the GIFs it finds and
+renders them, as the greeter user, to `/var/cache/jojessgreet/clips/<name>.jgclip`.
+Use one with `anim = "gif"`, `file = "<name>"`. `JGREET_CLIP_MAX=N` sets the
+clip size (default 240 px). Preview first:
+`target/release/jgreet-prerender --preview gif/<name>.gif`.
 
 Then point greetd at one of these in `/etc/greetd/config.toml`
 (`[default_session]`, `user = "_greetd"`):
@@ -123,6 +132,7 @@ Other useful commands:
 jojessgreet --check                     # config warnings, sessions, exact commands
 xrandr --query | jojessgreet --xrandr-plan   # monitor plan from [display]
 cargo run --release -p jgreet-anim --example panes   # animations only
+jgreet-prerender --preview some.gif     # how a GIF pane will look
 ```
 
 ## Configuration
@@ -145,7 +155,7 @@ span = false
 mode = "1920x1080"
 
 [[pane]]
-anim = "life"             # life | plasma | fire
+anim = "life"             # life | plasma | fire | matrix | gif
 x = 10
 y = 10
 w = 25

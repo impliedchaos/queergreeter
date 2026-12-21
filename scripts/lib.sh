@@ -19,7 +19,7 @@ say() { echo "${0##*/}: $*" >&2; }
 build() {
     [ -n "${JGREET_NOBUILD:-}" ] && [ -x "$BIN" ] && return
     say "building release binary"
-    (cd "$ROOT" && cargo build --release -q -p jojessgreet)
+    (cd "$ROOT" && cargo build --release -q -p jojessgreet -p jgreet-prerender)
 }
 
 # make_config NAME: writes /tmp/jgreet-NAME.toml from sample.config.toml with

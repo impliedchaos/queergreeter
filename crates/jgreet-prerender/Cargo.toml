@@ -1,0 +1,13 @@
+[package]
+name = "jgreet-prerender"
+description = "Turns GIFs into jojessgreet clips (.jgclip) and previews them in the terminal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+jgreet-render.workspace = true
+jgreet-anim.workspace = true
+ratatui.workspace = true
+gif = { version = "0.14", default-features = false, features = ["std"] }

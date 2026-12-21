@@ -72,6 +72,9 @@ pub struct PaneConfig {
     /// Draw a thin border around the pane (default true).
     #[serde(default = "yes")]
     pub border: bool,
+    /// For `anim = "gif"`: a clip name (`<cache_dir>/clips/<name>.jgclip`,
+    /// made by jgreet-prerender at install) or an absolute .jgclip path.
+    pub file: Option<String>,
 }
 
 fn yes() -> bool {
@@ -88,6 +91,7 @@ impl PaneConfig {
             h,
             glyphs: None,
             border: true,
+            file: None,
         }
     }
 }
@@ -107,9 +111,9 @@ impl Default for Config {
             // slots once they exist.
             panes: vec![
                 PaneConfig::new("life", 10, 10, 25, 25),
-                PaneConfig::new("plasma", 70, 10, 25, 25),
+                PaneConfig::new("matrix", 70, 10, 25, 25),
                 PaneConfig::new("plasma", 10, 65, 25, 25),
-                PaneConfig::new("life", 70, 65, 25, 25),
+                PaneConfig::new("fire", 70, 65, 25, 25),
                 PaneConfig::new("fire", 37, 65, 26, 25),
             ],
         }
@@ -165,7 +169,8 @@ impl Config {
             cfg.display.mode = DisplayConfig::default().mode;
         }
         cfg.panes.retain(|p| {
-            let ok_anim = matches!(p.anim.as_str(), "life" | "plasma" | "fire");
+            let ok_anim = matches!(p.anim.as_str(), "life" | "plasma" | "fire" | "matrix" | "gif");
+            let ok_file = p.anim != "gif" || p.file.as_deref().is_some_and(clip_ref_ok);
             let ok_glyphs = p
                 .glyphs
                 .as_deref()
@@ -174,8 +179,13 @@ impl Config {
                 warnings.push(format!("unknown animation {:?}; pane skipped", p.anim));
             } else if !ok_glyphs {
                 warnings.push(format!("unknown glyphs {:?}; pane skipped", p.glyphs));
+            } else if !ok_file {
+                warnings.push(format!(
+                    "gif pane needs file = a clip name or an absolute .jgclip path (got {:?}); pane skipped",
+                    p.file
+                ));
             }
-            ok_anim && ok_glyphs
+            ok_anim && ok_glyphs && ok_file
         });
         for p in &mut cfg.panes {
             p.x = p.x.min(100);
@@ -186,6 +196,18 @@ impl Config {
         (cfg, warnings)
     }
 
+    /// Where a gif pane's clip lives: absolute paths as given, names under
+    /// `<cache_dir>/clips/`.
+    pub fn clip_path(&self, file: &str) -> std::path::PathBuf {
+        if file.starts_with('/') {
+            file.into()
+        } else {
+            std::path::Path::new(&self.cache_dir)
+                .join("clips")
+                .join(format!("{file}.jgclip"))
+        }
+    }
+
     pub fn x_wrapper_args(&self) -> Option<Vec<String>> {
         split_exec(&self.x_wrapper)
     }
@@ -194,6 +216,19 @@ impl Config {
         jgreet_render::Profile::from_name(&self.profile)
             .unwrap_or_else(jgreet_render::Profile::detect)
     }
+}
+
+/// A clip name (letters, digits, `-`, `_`, `.`; not starting with `.`) or an
+/// absolute path ending in `.jgclip` without `..` parts.
+fn clip_ref_ok(f: &str) -> bool {
+    if f.starts_with('/') {
+        return f.ends_with(".jgclip") && !f.split('/').any(|c| c == "..");
+    }
+    !f.is_empty()
+        && f.len() <= 64
+        && !f.starts_with('.')
+        && f.chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
 }
 
 #[cfg(test)]
@@ -229,6 +264,31 @@ mod tests {
     fn sample_panes_match_built_in_defaults() {
         let (cfg, _) = Config::parse(include_str!("../../../sample.config.toml"));
         assert_eq!(cfg.panes, Config::default().panes);
+    }
+
+    #[test]
+    fn gif_panes_need_a_safe_file() {
+        let pane =
+            |file: &str| format!("[[pane]]\nanim = \"gif\"\nx = 0\ny = 0\nw = 10\nh = 10\n{file}");
+        for ok in ["file = \"cat\"", "file = \"/tmp/x.jgclip\""] {
+            let (cfg, w) = Config::parse(&pane(ok));
+            assert!(w.is_empty() && cfg.panes.len() == 1, "{ok}: {w:?}");
+        }
+        for bad in [
+            "",
+            "file = \"../etc\"",
+            "file = \"a/b\"",
+            "file = \"/x/../y.jgclip\"",
+            "file = \"/etc/shadow\"",
+        ] {
+            let (cfg, w) = Config::parse(&pane(bad));
+            assert!(cfg.panes.is_empty() && w.len() == 1, "{bad}");
+        }
+        let cfg = Config::default();
+        assert_eq!(
+            cfg.clip_path("cat"),
+            std::path::Path::new("/var/cache/jojessgreet/clips/cat.jgclip")
+        );
     }
 
     #[test]

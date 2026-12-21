@@ -5,10 +5,16 @@
 #   ./install.sh --dry-run       show what would happen, change nothing
 #   ./install.sh --with-config   also copy sample.config.toml to
 #                                /etc/jojessgreet/config.toml if there is none
-#   ./install.sh --no-build      use the existing target/release binary
+#   ./install.sh --no-build      use the existing target/release binaries
 #   ./install.sh --uninstall [--purge]
 #                                remove /opt/jojessgreet (--purge: also the
 #                                cache); /etc/jojessgreet is always kept
+#
+# GIF panes: GIFs in ./gif/<name>.gif (next to this script) and
+# /etc/jojessgreet/clips/<name>.gif are listed and rendered (as the greeter
+# user) to /var/cache/jojessgreet/clips/<name>.jgclip, for `anim = "gif"`,
+# `file = "<name>"`. Same name in both: /etc wins. JGREET_CLIP_MAX=N sets the
+# size (default 240).
 #
 # Never edits /etc/greetd: it prints the [default_session] lines to use.
 # Packages per display path: docs/PACKAGES.md (keep the checks below in sync).
@@ -21,6 +27,7 @@ GREETD_CONF=/etc/greetd/config.toml
 MARKER="$PREFIX/.installed-by-jojessgreet"
 ROOT=$(cd "$(dirname "$0")" && pwd)
 BIN="$ROOT/target/release/jojessgreet"
+PRERENDER="$ROOT/target/release/jgreet-prerender"
 
 dry=; with_config=; build=1; uninstall=; purge=
 for a in "$@"; do
@@ -133,14 +140,16 @@ if [ -n "$build" ] && [ -z "$dry" ]; then
     [ "$(id -u)" -ne 0 ] || die "don't build as root: run ./install.sh as yourself (it uses sudo), or build first and pass --no-build"
     have cargo || die "cargo not found; install Rust with rustup, or pass --no-build"
     say "building release binary"
-    (cd "$ROOT" && cargo build --release -q -p jojessgreet)
+    (cd "$ROOT" && cargo build --release -q -p jojessgreet -p jgreet-prerender)
 fi
-[ -x "$BIN" ] || [ -n "$dry" ] || die "$BIN missing; build it first"
+for b in "$BIN" "$PRERENDER"; do
+    [ -x "$b" ] || [ -n "$dry" ] || die "$b missing; build it first"
+done
 
 # --- install ----------------------------------------------------------------
 say "installing to $PREFIX"
 as_root install -d -m 755 "$PREFIX" "$PREFIX/bin" "$PREFIX/share" "$PREFIX/share/doc"
-as_root install -m 755 "$BIN" "$ROOT/contrib/jojessgreet-x11" "$ROOT/contrib/jojessgreet-cage" "$PREFIX/bin/"
+as_root install -m 755 "$BIN" "$PRERENDER" "$ROOT/contrib/jojessgreet-x11" "$ROOT/contrib/jojessgreet-cage" "$PREFIX/bin/"
 as_root install -m 755 "$ROOT/contrib/x11-session.sh" "$ROOT/contrib/cage-session.sh" "$PREFIX/share/"
 as_root install -m 644 "$ROOT/contrib/i3-greeter.conf" "$ROOT/contrib/alacritty.toml" \
     "$ROOT/sample.config.toml" "$PREFIX/share/"
@@ -158,6 +167,46 @@ elif [ -n "$with_config" ]; then
 else
     say "no $ETC/config.toml: built-in defaults apply. Start one with:"
     echo "  sudo install -m 644 $PREFIX/share/sample.config.toml $ETC/config.toml" >&2
+fi
+
+# GIF clips: rendered as the greeter user, so the decoder never runs as root
+# and only writes into the greeter's own cache.
+as_greeter() {
+    if [ -n "$dry" ]; then
+        printf '  would run as %s:' "$user"; printf ' %s' "$@"; echo
+    elif [ "$(id -u)" -eq 0 ]; then
+        runuser -u "$user" -- "$@"
+    else
+        sudo -u "$user" -- "$@"
+    fi
+}
+# Found GIFs, /etc last so it wins a name clash. Each is read here (as you,
+# or root) and piped in, so the greeter user needn't read the repo.
+gifs=
+for gif in "$ROOT"/gif/*.gif "$ETC"/clips/*.gif; do
+    [ -f "$gif" ] && gifs="$gifs$gif
+"
+done
+if [ -z "$gifs" ]; then
+    say "no GIFs found (looked in $ROOT/gif and $ETC/clips)"
+else
+    say "GIFs found:"
+    printf '%s' "$gifs" | sed 's/^/  /' >&2
+    as_root install -d -m 750 -o "$user" -g "$group" "$CACHE/clips"
+    printf '%s' "$gifs" | while IFS= read -r gif; do
+        name=$(basename "$gif" .gif)
+        case "$name" in
+            .* | *[!A-Za-z0-9._-]*) say "skipping $gif: name must be letters, digits, . _ -"; continue ;;
+        esac
+        if [ -n "$dry" ]; then
+            echo "  would render $gif -> $CACHE/clips/$name.jgclip (as $user)"
+        elif [ ! -r "$gif" ]; then
+            say "can't read $gif; skipped"
+        else
+            as_greeter "$PREFIX/bin/jgreet-prerender" - -o "$CACHE/clips/$name.jgclip" \
+                --max "${JGREET_CLIP_MAX:-240}" < "$gif" || say "couldn't render $gif"
+        fi
+    done
 fi
 
 if [ -z "$dry" ]; then
