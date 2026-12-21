@@ -324,9 +324,16 @@ impl App {
 
     fn draw(&mut self, f: &mut Frame) {
         let area = f.area();
-        let buf = f.buffer_mut();
+        let border = Style::new().fg(Color::DarkGray);
         for (cfg, pane) in &mut self.panes {
-            pane.render(pane_rect(cfg, area), buf, &self.renderer);
+            let mut rect = pane_rect(cfg, area);
+            if cfg.border && rect.width > 2 && rect.height > 2 {
+                let block = Block::bordered().border_style(border);
+                let inner = block.inner(rect);
+                f.render_widget(block, rect);
+                rect = inner;
+            }
+            pane.render(rect, f.buffer_mut(), &self.renderer);
         }
 
         let w = 52.min(area.width);
@@ -379,15 +386,7 @@ impl App {
             lines.push(Line::styled(text.clone(), Style::new().fg(*color)));
         }
         let title = format!(" {} ", self.hostname);
-        let hint = " ←/→ session · esc back ";
-        f.render_widget(
-            Paragraph::new(lines).block(
-                Block::bordered()
-                    .title(title)
-                    .title_bottom(Line::styled(hint, dim).right_aligned()),
-            ),
-            rect,
-        );
+        f.render_widget(Paragraph::new(lines).block(Block::bordered().title(title)), rect);
     }
 }
 

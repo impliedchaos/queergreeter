@@ -7,7 +7,7 @@
   - /etc/jojessgreet/config.toml (from sample.config.toml; never overwrite an existing one)
   - /var/cache/jojessgreet owned by the greeter user (`_greetd`), 0750
   - uninstall path; never touch /etc/greetd without asking
-  - requires greetd (and xinit/i3/alacritty for the X11 path)
+  - requires greetd; per-path packages in docs/PACKAGES.md (keep in sync)
 - [ ] alacritty config for the greeter (font size, no padding/decorations)
 
 ## Launch modes

@@ -25,10 +25,13 @@ y = 0                # top edge, percent of screen height
 w = 25               # width, percent
 h = 50               # height, percent
 glyphs = "all"       # optional: console | blocks | braille | all
+border = true        # optional, default true: thin box around the pane
 ```
 
 - Panes may overlap the login box; the box is drawn on top with a blank
   background.
+- Borders use plain box-drawing glyphs (`┌─┐│└┘`), which the console font
+  has too; the animation draws inside the border.
 - `fps = 0` turns all animations off.
 - A pane with an unknown `anim` or `glyphs` is skipped with an on-screen
   warning; it never stops the greeter.

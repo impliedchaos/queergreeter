@@ -95,7 +95,7 @@ fn print_xrandr_plan(cfg: &config::Config, warnings: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
     let d = &cfg.display;
-    let plan = display::plan(&display::parse_xrandr(&query), &d.primary, d.mirror, &d.mode);
+    let plan = display::plan(&display::parse_xrandr(&query), &d.primary, d.mirror, d.span, &d.mode);
     for (name, role) in &plan {
         eprintln!("jojessgreet: {name}: {role:?}");
     }

@@ -38,6 +38,9 @@ pub struct DisplayConfig {
     pub primary: String,
     /// Same picture on every connected display.
     pub mirror: bool,
+    /// One picture stretched across all usable displays, side by side.
+    /// Wins over `mirror` when both are on.
+    pub span: bool,
     /// Wanted mode; displays without it are skipped if any has it, else every
     /// display uses its preferred mode.
     pub mode: String,
@@ -48,6 +51,7 @@ impl Default for DisplayConfig {
         DisplayConfig {
             primary: "DisplayPort-2".into(),
             mirror: true,
+            span: false,
             mode: "1920x1080".into(),
         }
     }
@@ -65,6 +69,13 @@ pub struct PaneConfig {
     pub h: u16,
     /// `console`, `blocks`, `braille` or `all`; the animation's choice if unset.
     pub glyphs: Option<String>,
+    /// Draw a thin border around the pane (default true).
+    #[serde(default = "yes")]
+    pub border: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl PaneConfig {
@@ -76,6 +87,7 @@ impl PaneConfig {
             w,
             h,
             glyphs: None,
+            border: true,
         }
     }
 }
@@ -94,10 +106,10 @@ impl Default for Config {
             // The 4-pane sketch. Matrix and doom fire will take the bottom
             // slots once they exist.
             panes: vec![
-                PaneConfig::new("life", 0, 0, 25, 50),
-                PaneConfig::new("plasma", 75, 0, 25, 50),
-                PaneConfig::new("plasma", 0, 50, 25, 50),
-                PaneConfig::new("life", 75, 50, 25, 50),
+                PaneConfig::new("life", 10, 10, 25, 25),
+                PaneConfig::new("plasma", 70, 10, 25, 25),
+                PaneConfig::new("plasma", 10, 40, 25, 25),
+                PaneConfig::new("life", 70, 40, 25, 25),
             ],
         }
     }
@@ -189,6 +201,23 @@ mod tests {
         assert!(warnings.is_empty(), "{warnings:?}");
         assert_eq!(cfg.default_session, "i3");
         assert_eq!(cfg.panes.len(), 4);
+    }
+
+    #[test]
+    fn pane_border_defaults_on_and_can_be_disabled() {
+        let (cfg, w) = Config::parse(
+            "[[pane]]\nanim = \"life\"\nx = 0\ny = 0\nw = 10\nh = 10\n\
+             [[pane]]\nanim = \"plasma\"\nx = 0\ny = 0\nw = 10\nh = 10\nborder = false\n",
+        );
+        assert!(w.is_empty(), "{w:?}");
+        assert!(cfg.panes[0].border);
+        assert!(!cfg.panes[1].border);
+    }
+
+    #[test]
+    fn sample_panes_match_built_in_defaults() {
+        let (cfg, _) = Config::parse(include_str!("../../../sample.config.toml"));
+        assert_eq!(cfg.panes, Config::default().panes);
     }
 
     #[test]

@@ -31,6 +31,9 @@ cache_dir = "/var/cache/jojessgreet"
 primary = "DisplayPort-2"
 # Same picture on every connected display. false = only the primary display.
 mirror = true
+# One picture stretched across all usable displays, side by side (primary
+# leftmost). Wins over mirror when both are true.
+span = false
 # Wanted mode. Displays that lack it are turned off if at least one has it;
 # if none has it, every display uses its own preferred mode.
 mode = "1920x1080"
@@ -40,6 +43,7 @@ mode = "1920x1080"
 # anim:   life | plasma
 # glyphs: console | blocks | braille | all  (optional; all is the prettiest
 #         and ~17x the work of blocks, so keep it for small panes)
+# border: true | false  (optional, default true: a thin box around the pane)
 
 [[pane]]
 anim = "life"
