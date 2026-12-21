@@ -11,10 +11,12 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-usage: jojessgreet [--config PATH] [--check | --xrandr-plan | --mock]
+usage: jojessgreet [--config PATH] [--check | --lint | --xrandr-plan | --mock]
 
   --config PATH   config file (default /etc/jojessgreet/config.toml)
   --check         print config warnings and the session list, then exit
+  --lint          check the config file only; exit 1 on any warning (e.g. not
+                  exactly one login pane) or if it is missing
   --xrandr-plan   read `xrandr --query` on stdin, print xrandr arguments
                   for the [display] settings, then exit
   --mock          fake greetd (password 'mock'); Ctrl-C quits, and a login
@@ -23,7 +25,7 @@ usage: jojessgreet [--config PATH] [--check | --xrandr-plan | --mock]
 
 fn main() -> ExitCode {
     let mut config_path = PathBuf::from(config::DEFAULT_PATH);
-    let (mut check, mut mock, mut xrandr_plan) = (false, false, false);
+    let (mut check, mut mock, mut xrandr_plan, mut lint) = (false, false, false, false);
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -32,6 +34,7 @@ fn main() -> ExitCode {
                 None => return usage_error("--config needs a path"),
             },
             "--check" => check = true,
+            "--lint" => lint = true,
             "--mock" => mock = true,
             "--xrandr-plan" => xrandr_plan = true,
             "-h" | "--help" => {
@@ -42,6 +45,9 @@ fn main() -> ExitCode {
         }
     }
 
+    if lint {
+        return lint_config(&config_path);
+    }
     let (cfg, warnings) = config::Config::load(&config_path);
     if xrandr_plan {
         return print_xrandr_plan(&cfg, &warnings);
@@ -120,6 +126,28 @@ fn print_xrandr_plan(cfg: &config::Config, warnings: &[String]) -> ExitCode {
 fn usage_error(msg: &str) -> ExitCode {
     eprintln!("jojessgreet: {msg}\n\n{USAGE}");
     ExitCode::from(2)
+}
+
+/// --lint: strict, for install.sh. The greeter itself always carries on.
+fn lint_config(path: &std::path::Path) -> ExitCode {
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => {
+            println!("{}: {e}", path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let (cfg, warnings) = config::Config::parse(&text);
+    for w in &warnings {
+        println!("{}: {w}", path.display());
+    }
+    if warnings.is_empty() {
+        let n = cfg.panes.len();
+        println!("{}: ok ({n} panes, one of them login)", path.display());
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }
 
 fn print_check(cfg: &config::Config, warnings: &[String], list: &[sessions::Session]) -> ExitCode {

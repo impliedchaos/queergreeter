@@ -16,6 +16,10 @@
 # `file = "<name>"`. Same name in both: /etc wins. JGREET_CLIP_MAX=N sets the
 # size (default 240).
 #
+# Refuses to install if the config in effect (/etc/jojessgreet/config.toml,
+# or sample.config.toml with --with-config) has warnings, e.g. not exactly
+# one pane with anim = "login".
+#
 # Never edits /etc/greetd: it prints the [default_session] lines to use.
 # Packages per display path: docs/PACKAGES.md (keep the checks below in sync).
 set -eu
@@ -146,6 +150,24 @@ for b in "$BIN" "$PRERENDER"; do
     [ -x "$b" ] || [ -n "$dry" ] || die "$b missing; build it first"
 done
 
+# The config that will be in effect must be valid, with exactly one
+# anim = "login" pane (the greeter would limp on with a default; install
+# refuses). No config file at all = built-in defaults, which are fine.
+lint=
+if [ -e "$ETC/config.toml" ]; then
+    lint="$ETC/config.toml"
+elif [ -n "$with_config" ]; then
+    lint="$ROOT/sample.config.toml"
+fi
+if [ -n "$lint" ]; then
+    if [ -x "$BIN" ]; then
+        "$BIN" --lint --config "$lint" >&2 ||
+            die "fix $lint first (exactly one pane must have anim = \"login\")"
+    else
+        say "not built yet, so $lint wasn't checked"
+    fi
+fi
+
 # --- install ----------------------------------------------------------------
 say "installing to $PREFIX"
 as_root install -d -m 755 "$PREFIX" "$PREFIX/bin" "$PREFIX/share" "$PREFIX/share/doc"
@@ -230,6 +252,10 @@ install.sh: ${dry:+(after a real run) }To use it, set ONE command in $GREETD_CON
 
 Keep your current command line commented out next to it, so you can switch
 back from a TTY if the greeter doesn't come up. Then: sudo systemctl restart greetd
+
+Coming from LightDM/GDM/SDDM? Make greetd the display manager with
+  sudo dpkg-reconfigure greetd      (choose "greetd"), then reboot.
+See "Switching to greetd" in README.md for going back and recovery.
 EOF
 if [ -r "$GREETD_CONF" ]; then
     say "current: $(grep -E '^[[:space:]]*command[[:space:]]*=' "$GREETD_CONF" | head -n 1)"

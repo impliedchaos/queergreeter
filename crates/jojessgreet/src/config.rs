@@ -117,8 +117,6 @@ impl Default for Config {
             fps: 30,
             cache_dir: "/var/cache/jojessgreet".into(),
             display: DisplayConfig::default(),
-            // The 4-pane sketch. Matrix and doom fire will take the bottom
-            // slots once they exist.
             // A 3 x 3 grid with 10% gaps: tiles at 10/40/70%, 20% each.
             panes: vec![
                 PaneConfig::new("life", 10, 10, 20, 20),
@@ -128,10 +126,9 @@ impl Default for Config {
                 PaneConfig::login_default(),
                 PaneConfig::new("plasma", 70, 40, 20, 20),
                 PaneConfig::new("plasma", 10, 70, 20, 20),
-                PaneConfig {
-                    file: Some("jojessaria".into()),
-                    ..PaneConfig::new("gif", 40, 70, 20, 20)
-                },
+                // No GIF here: a clip name would tie the binary to one
+                // install's files. The sample puts a gif pane in this slot.
+                PaneConfig::new("life", 40, 70, 20, 20),
                 PaneConfig::new("fire", 70, 70, 20, 20),
             ],
         }
@@ -217,9 +214,12 @@ impl Config {
             warnings.push("no pane with anim = \"login\"; using a centred one".into());
             cfg.panes.push(PaneConfig::login_default());
         } else if logins > 1 {
-            warnings.push(format!("{logins} panes with anim = \"login\"; using the first"));
+            warnings.push(format!(
+                "{logins} panes with anim = \"login\"; using the first"
+            ));
             let mut seen = false;
-            cfg.panes.retain(|p| p.anim != "login" || !std::mem::replace(&mut seen, true));
+            cfg.panes
+                .retain(|p| p.anim != "login" || !std::mem::replace(&mut seen, true));
         }
         (cfg, warnings)
     }
@@ -277,12 +277,15 @@ mod tests {
         assert_eq!(cfg.panes.len(), 9);
     }
 
+    /// A login pane, so test configs don't warn about missing one.
+    const LOGIN: &str = "[[pane]]\nanim = \"login\"\nx = 40\ny = 40\nw = 20\nh = 20\n";
+
     #[test]
     fn pane_border_defaults_on_and_can_be_disabled() {
-        let (cfg, w) = Config::parse(
+        let (cfg, w) = Config::parse(&format!(
             "[[pane]]\nanim = \"life\"\nx = 0\ny = 0\nw = 10\nh = 10\n\
-             [[pane]]\nanim = \"plasma\"\nx = 0\ny = 0\nw = 10\nh = 10\nborder = false\n",
-        );
+             [[pane]]\nanim = \"plasma\"\nx = 0\ny = 0\nw = 10\nh = 10\nborder = false\n{LOGIN}",
+        ));
         assert!(w.is_empty(), "{w:?}");
         assert!(cfg.panes[0].border);
         assert!(!cfg.panes[1].border);
@@ -290,17 +293,28 @@ mod tests {
 
     #[test]
     fn sample_panes_match_built_in_defaults() {
+        // Same layout, except that the sample's gif panes are something else
+        // in the defaults (no clip names compiled in).
         let (cfg, _) = Config::parse(include_str!("../../../sample.config.toml"));
-        assert_eq!(cfg.panes, Config::default().panes);
+        let defaults = Config::default().panes;
+        assert_eq!(cfg.panes.len(), defaults.len());
+        for (s, d) in cfg.panes.iter().zip(&defaults) {
+            assert_eq!((s.x, s.y, s.w, s.h), (d.x, d.y, d.w, d.h));
+            if s.anim != "gif" {
+                assert_eq!(s, d);
+            }
+        }
+        assert!(defaults.iter().all(|p| p.file.is_none()));
     }
 
     #[test]
     fn gif_panes_need_a_safe_file() {
-        let pane =
-            |file: &str| format!("[[pane]]\nanim = \"gif\"\nx = 0\ny = 0\nw = 10\nh = 10\n{file}");
+        let pane = |file: &str| {
+            format!("{LOGIN}[[pane]]\nanim = \"gif\"\nx = 0\ny = 0\nw = 10\nh = 10\n{file}\n")
+        };
         for ok in ["file = \"cat\"", "file = \"/tmp/x.jgclip\""] {
             let (cfg, w) = Config::parse(&pane(ok));
-            assert!(w.is_empty() && cfg.panes.len() == 1, "{ok}: {w:?}");
+            assert!(w.is_empty() && cfg.panes.len() == 2, "{ok}: {w:?}");
         }
         for bad in [
             "",
@@ -310,7 +324,7 @@ mod tests {
             "file = \"/etc/shadow\"",
         ] {
             let (cfg, w) = Config::parse(&pane(bad));
-            assert!(cfg.panes.is_empty() && w.len() == 1, "{bad}");
+            assert!(cfg.panes.len() == 1 && w.len() == 1, "{bad}: {w:?}");
         }
         let cfg = Config::default();
         assert_eq!(
@@ -361,13 +375,19 @@ mod tests {
             y = 0
             w = 10
             h = 10
+            [[pane]]
+            anim = "login"
+            x = 40
+            y = 40
+            w = 20
+            h = 20
             "#,
         );
         assert_eq!(w.len(), 3, "{w:?}");
         assert_eq!(cfg.x_wrapper, "startx /usr/bin/env");
         assert_eq!(cfg.profile, "auto");
         assert_eq!(cfg.fps, 60);
-        assert_eq!(cfg.panes.len(), 1);
+        assert_eq!(cfg.panes.len(), 2);
         assert_eq!((cfg.panes[0].w, cfg.panes[0].h), (10, 100));
     }
 }

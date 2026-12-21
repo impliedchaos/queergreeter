@@ -108,6 +108,31 @@ Then point greetd at one of these in `/etc/greetd/config.toml`
 | Wayland | `/opt/jojessgreet/bin/jojessgreet-cage` |
 | XWayland | `/opt/jojessgreet/bin/jojessgreet-cage --xwayland` |
 
+## Switching to greetd (from LightDM, GDM, SDDM, ...)
+
+On Debian, only one display manager runs at boot; greetd's package hooks
+into the same "default display manager" choice the others use.
+
+1. `sudo apt install greetd`, then `./install.sh` (above).
+2. In `/etc/greetd/config.toml`, under `[default_session]`, set `command` to
+   one of the jojessgreet commands and keep `user = "_greetd"`. Keep the old
+   command line there, commented out.
+3. Pick greetd as the display manager:
+   ```sh
+   sudo dpkg-reconfigure greetd      # choose "greetd" in the list
+   ```
+   (Any display manager's `dpkg-reconfigure` asks the same question.) This
+   updates `/etc/X11/default-display-manager` and `display-manager.service`.
+4. Reboot. (`sudo systemctl restart display-manager` also works, but it
+   ends your current desktop session.)
+
+**Going back:** `sudo dpkg-reconfigure lightdm` (or `gdm3`, `sddm`, ...) and
+choose it, then reboot. **If the greeter doesn't come up:** switch to a text
+console with Ctrl+Alt+F2, log in, put the old `command` back in
+`/etc/greetd/config.toml`, and `sudo systemctl restart greetd`.
+
+Not Debian: `sudo systemctl disable lightdm && sudo systemctl enable greetd`.
+
 ## Try it
 
 All test scripts run the greeter in mock mode (password `mock`) with a
@@ -155,15 +180,26 @@ mirror = true
 span = false
 mode = "1920x1080"
 
-[[pane]]
-anim = "life"             # life | plasma | fire | matrix | gif
+[[pane]]                  # x, y, w, h: percent of the screen
+anim = "life"             # life | plasma | fire | matrix | gif | login
 x = 10
 y = 10
-w = 25
-h = 25
+w = 20
+h = 20
 glyphs = "blocks"         # optional: console | blocks | braille | all
 border = true             # optional
+
+[[pane]]                  # exactly ONE login pane: the login box goes here
+anim = "login"
+x = 40
+y = 40
+w = 20
+h = 20
 ```
+
+The sample lays out nine tiles on a 3×3 grid, 10% apart and 10% from the
+screen edges, with the login box in the middle. `jojessgreet --lint --config
+FILE` checks a config strictly (install.sh refuses one with warnings).
 
 ## Display paths
 

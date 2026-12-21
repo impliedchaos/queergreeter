@@ -19,7 +19,7 @@ In `/etc/jojessgreet/config.toml` (see `sample.config.toml`):
 
 ```toml
 [[pane]]
-anim = "plasma"      # life | plasma | fire | matrix | gif
+anim = "plasma"      # life | plasma | fire | matrix | gif | login
 x = 75               # left edge, percent of screen width
 y = 0                # top edge, percent of screen height
 w = 25               # width, percent
@@ -103,6 +103,15 @@ Rules:
 - **No I/O, no threads, no `unwrap` on fallible things** in animations.
 - **Clamp `dt`** (e.g. to 0.1 s) so a stalled frame doesn't fast-forward.
 - Keep `tune` constants at the top with comments, like `life` and `plasma`.
+
+## The login pane (`anim = "login"`)
+
+Exactly one pane must be `anim = "login"`: the login box is drawn there, on
+top of everything, with a blank background and always a border. If it is
+smaller than 30 x 5 cells it grows around its centre (staying on screen); in
+a short box the spacer lines and then older messages are dropped first. A
+config with none gets a centred one and a warning; with several, the first
+wins. `jojessgreet --lint` (and so `install.sh`) treats both as errors.
 
 ## GIFs (`anim = "gif"`)
 

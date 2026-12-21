@@ -41,57 +41,87 @@ span = false
 # if none has it, every display uses its own preferred mode.
 mode = "1920x1080"
 
-[login]
-# The login box's horizontal span in percent of the screen (like panes), minus
-# pad cells on each side. Default: between the left panes (ending at 35%) and
-# the right ones (starting at 70%), 2 cells clear of each.
-x = 35
-w = 35
-pad = 2
-
-# Panes: an animation in a rectangle given in percent of the screen. Panes may
-# sit under the login box, which is drawn on top with a blank background.
-# anim:   life | plasma | fire | matrix | gif
+# Panes: rectangles in PERCENT of the screen (x, y = top-left corner; w, h =
+# size), so a layout fits any resolution and font. Panes may overlap; the
+# login pane is drawn last, on top, with a blank background.
+# anim:   life | plasma | fire | matrix | gif | login
+#         exactly ONE pane must be login: the login box goes there (grown to
+#         at least 30 x 5 cells if smaller; install.sh refuses a config
+#         without exactly one)
 # file:   for gif only: a clip name, read from <cache_dir>/clips/<name>.jgclip
-#         (install.sh makes these from /etc/jojessgreet/clips/<name>.gif),
-#         or an absolute path to a .jgclip made with jgreet-prerender
+#         (install.sh makes these from ./gif/<name>.gif and
+#         /etc/jojessgreet/clips/<name>.gif), or an absolute .jgclip path
 # glyphs: console | blocks | braille | all  (optional; all is the prettiest
 #         and ~17x the work of blocks, so keep it for small panes)
-# border: true | false  (optional, default true: a thin box around the pane)
+# border: true | false  (optional, default true: a thin box around the pane;
+#         the login box always has one)
+#
+# Layout: a 3 x 3 grid, 10% between tiles and from the screen edges:
+#   tiles at x/y = 10, 40, 70 and 20% each (10+20+10+20+10+20+10 = 100).
 
+# --- top row ---
 [[pane]]
 anim = "life"
 x = 10
 y = 10
-w = 25
-h = 25
+w = 20
+h = 20
+
+[[pane]]
+anim = "fire"
+x = 40
+y = 10
+w = 20
+h = 20
 
 [[pane]]
 anim = "matrix"
 x = 70
 y = 10
-w = 25
-h = 25
+w = 20
+h = 20
+
+# --- middle row ---
+[[pane]]
+anim = "matrix"
+x = 10
+y = 40
+w = 20
+h = 20
+
+[[pane]]
+anim = "login"
+x = 40
+y = 40
+w = 20
+h = 20
 
 [[pane]]
 anim = "plasma"
+x = 70
+y = 40
+w = 20
+h = 20
+
+# --- bottom row ---
+[[pane]]
+anim = "plasma"
 x = 10
-y = 65
-w = 25
-h = 25
+y = 70
+w = 20
+h = 20
+
+[[pane]]
+anim = "gif"
+file = "jojessaria"
+x = 40
+y = 70
+w = 20
+h = 20
 
 [[pane]]
 anim = "fire"
 x = 70
-y = 65
-w = 25
-h = 25
-
-# Below the login box, between the lower two.
-[[pane]]
-anim = "gif"
-file = "jojessaria"
-x = 37
-y = 65
-w = 26
-h = 25
+y = 70
+w = 20
+h = 20
