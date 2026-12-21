@@ -77,6 +77,8 @@ pub struct PaneConfig {
     /// For `anim = "gif"`: a clip name (`<cache_dir>/clips/<name>.jgclip`,
     /// made by jgreet-prerender at install) or an absolute .jgclip path.
     pub file: Option<String>,
+    /// For `anim = "gif"`: `contain` (default), `cover` or `stretch`.
+    pub fit: Option<String>,
 }
 
 fn yes() -> bool {
@@ -104,6 +106,7 @@ impl PaneConfig {
             glyphs: None,
             border: true,
             file: None,
+            fit: None,
         }
     }
 }
@@ -123,9 +126,9 @@ impl Default for Config {
             // A 3 x 3 grid at 0/33/67% (33/34/33 wide and tall); `gap` spaces it.
             panes: vec![
                 PaneConfig::new("life", 0, 0, 33, 33),
-                PaneConfig::new("fire", 33, 0, 34, 33),
+                PaneConfig::new("bonsai", 33, 0, 34, 33),
                 PaneConfig::new("plasma", 67, 0, 33, 33),
-                PaneConfig::new("bonsai", 0, 33, 33, 34),
+                PaneConfig::new("fire", 0, 33, 33, 34),
                 PaneConfig::login_default(),
                 PaneConfig::new("matrix", 67, 33, 33, 34),
                 PaneConfig::new("plasma", 0, 67, 33, 33),
@@ -194,17 +197,23 @@ impl Config {
                 .glyphs
                 .as_deref()
                 .is_none_or(|g| jgreet_render::GlyphSet::from_name(g).is_some());
+            let ok_fit = p.fit.as_deref().is_none_or(|f| jgreet_anim::Fit::from_name(f).is_some());
             if !ok_anim {
                 warnings.push(format!("unknown animation {:?}; pane skipped", p.anim));
             } else if !ok_glyphs {
                 warnings.push(format!("unknown glyphs {:?}; pane skipped", p.glyphs));
+            } else if !ok_fit {
+                warnings.push(format!(
+                    "unknown fit {:?} (contain, cover or stretch); pane skipped",
+                    p.fit
+                ));
             } else if !ok_file {
                 warnings.push(format!(
                     "gif pane needs file = a clip name or an absolute .jgclip path (got {:?}); pane skipped",
                     p.file
                 ));
             }
-            ok_anim && ok_glyphs && ok_file
+            ok_anim && ok_glyphs && ok_fit && ok_file
         });
         for p in &mut cfg.panes {
             p.x = p.x.min(100);

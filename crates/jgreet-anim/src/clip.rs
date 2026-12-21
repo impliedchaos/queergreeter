@@ -211,11 +211,35 @@ pub fn resize_rgb(src: &[u8], sw: usize, sh: usize, dw: usize, dh: usize) -> Vec
     out
 }
 
-/// Plays a [`Clip`] in a pane, fitted inside it with its aspect kept (the
-/// rest stays background), looping forever. Sub-pixels are taken as square.
+/// How a clip is fitted to its pane. Sub-pixels are taken as square.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Fit {
+    /// Whole clip inside the pane, aspect kept, centred; the rest stays
+    /// background (letterboxed).
+    #[default]
+    Contain,
+    /// Fills the pane, aspect kept, centred; what sticks out is cropped.
+    Cover,
+    /// Fills the pane exactly; the aspect is not kept.
+    Stretch,
+}
+
+impl Fit {
+    pub fn from_name(name: &str) -> Option<Fit> {
+        match name {
+            "contain" => Some(Fit::Contain),
+            "cover" => Some(Fit::Cover),
+            "stretch" => Some(Fit::Stretch),
+            _ => None,
+        }
+    }
+}
+
+/// Plays a [`Clip`] in a pane, fitted to it per its [`Fit`], looping forever.
 pub struct ClipPlayer {
     clip: Clip,
     glyphs: GlyphSet,
+    fit: Fit,
     /// Frames scaled to the current pane: (x offset, y offset, w, h, frames).
     fitted: (usize, usize, usize, usize, Vec<Vec<Rgb>>),
     frame: usize,
@@ -224,10 +248,11 @@ pub struct ClipPlayer {
 
 impl ClipPlayer {
     /// `clip` must have passed [`Clip::validate`] (`load` and `from_bytes` do).
-    pub fn new(clip: Clip, glyphs: GlyphSet) -> Self {
+    pub fn new(clip: Clip, glyphs: GlyphSet, fit: Fit) -> Self {
         ClipPlayer {
             clip,
             glyphs,
+            fit,
             fitted: (0, 0, 0, 0, Vec::new()),
             frame: 0,
             t: 0.0,
@@ -253,23 +278,39 @@ impl Animation for ClipPlayer {
             self.fitted = (0, 0, 0, 0, Vec::new());
             return;
         }
-        let scale = (pw as f64 / cw as f64).min(ph as f64 / ch as f64);
-        let w = ((cw as f64 * scale).round() as usize).clamp(1, pw);
-        let h = ((ch as f64 * scale).round() as usize).clamp(1, ph);
+        // Scaled size (w, h); then the visible part of it, centred both ways:
+        // larger than the pane = cropped, smaller = letterboxed.
+        let (sx, sy) = (pw as f64 / cw as f64, ph as f64 / ch as f64);
+        let (w, h) = match self.fit {
+            Fit::Stretch => (pw, ph),
+            Fit::Contain | Fit::Cover => {
+                let s = if self.fit == Fit::Cover {
+                    sx.max(sy)
+                } else {
+                    sx.min(sy)
+                };
+                (
+                    ((cw as f64 * s).round() as usize).max(1),
+                    ((ch as f64 * s).round() as usize).max(1),
+                )
+            }
+        };
+        let (vw, vh) = (w.min(pw), h.min(ph));
+        let (cx, cy) = ((w - vw) / 2, (h - vh) / 2);
         let frames = self
             .clip
             .frames
             .iter()
             .map(|f| {
-                resize_rgb(&f.rgb, cw, ch, w, h)
-                    .as_chunks::<3>()
-                    .0
-                    .iter()
+                let rgb = resize_rgb(&f.rgb, cw, ch, w, h);
+                let px = rgb.as_chunks::<3>().0;
+                (cy..cy + vh)
+                    .flat_map(|y| px[y * w + cx..y * w + cx + vw].iter())
                     .map(|p| Rgb::new(p[0], p[1], p[2]))
                     .collect()
             })
             .collect();
-        self.fitted = ((pw - w) / 2, (ph - h) / 2, w, h, frames);
+        self.fitted = ((pw - vw) / 2, (ph - vh) / 2, vw, vh, frames);
     }
 
     fn step(&mut self, dt: f64) {
@@ -362,7 +403,7 @@ mod tests {
 
     #[test]
     fn player_fits_loops_and_survives_tiny() {
-        let mut p = ClipPlayer::new(clip(10, 10, 3), GlyphSet::Blocks);
+        let mut p = ClipPlayer::new(clip(10, 10, 3), GlyphSet::Blocks, Fit::Contain);
         p.resize(10, 4); // 20 x 16 sub-pixels -> 16 x 16, centred
         assert_eq!((p.fitted.0, p.fitted.2, p.fitted.3), (2, 16, 16));
         for _ in 0..10 {
@@ -374,5 +415,30 @@ mod tests {
         p.resize(0, 0);
         p.step(1.0);
         p.draw(&mut Pixels::new(0, 0));
+    }
+
+    #[test]
+    fn fit_modes() {
+        // 10 x 10 clip in a 20 x 16 sub-pixel pane (10 x 4 cells).
+        let fitted = |fit| {
+            let mut p = ClipPlayer::new(clip(10, 10, 1), GlyphSet::Blocks, fit);
+            p.resize(10, 4);
+            let (x, y, w, h, f) = p.fitted;
+            assert_eq!(f[0].len(), w * h);
+            (x, y, w, h)
+        };
+        assert_eq!(fitted(Fit::Contain), (2, 0, 16, 16));
+        assert_eq!(fitted(Fit::Cover), (0, 0, 20, 16));
+        assert_eq!(fitted(Fit::Stretch), (0, 0, 20, 16));
+        // Cover crops the middle: a left/right split clip keeps both halves.
+        let mut c = clip(2, 1, 1);
+        c.frames[0].rgb = vec![0, 0, 0, 255, 255, 255];
+        let mut p = ClipPlayer::new(c, GlyphSet::Blocks, Fit::Cover);
+        p.resize(1, 4); // 2 x 16: scaled to 32 x 16, middle 2 columns kept
+        let f = &p.fitted.4[0];
+        assert_eq!(f.len(), 2 * 16);
+        assert!(f[0] != f[1], "both halves visible");
+        assert_eq!(Fit::from_name("cover"), Some(Fit::Cover));
+        assert_eq!(Fit::from_name("zoom"), None);
     }
 }

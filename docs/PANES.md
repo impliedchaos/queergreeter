@@ -26,6 +26,7 @@ w = 25               # width, percent
 h = 50               # height, percent
 glyphs = "all"       # optional: console | blocks | braille | all
 border = true        # optional, default true: thin box around the pane
+fit = "cover"        # gif only, optional: contain (default) | cover | stretch
 ```
 
 - Panes may overlap the login box; the box is drawn on top with a blank
@@ -36,6 +37,9 @@ border = true        # optional, default true: thin box around the pane
   between panes. Lay panes out edge to edge (e.g. 0/33/67%, 33/34/33 wide)
   and each pair gets exactly `gap` cells between their borders, at any
   screen size or font.
+- `fit` (gif panes): `contain` shows the whole clip with blank bars,
+  `cover` fills the pane and crops the edges, `stretch` fills it and loses the
+  aspect. Try one with `./gif-prerender.sh <name> --fit cover`.
 - `fps = 0` turns all animations off.
 - A pane with an unknown `anim` or `glyphs` is skipped with an on-screen
   warning; it never stops the greeter.

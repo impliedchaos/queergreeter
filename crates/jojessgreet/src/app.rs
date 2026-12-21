@@ -92,6 +92,10 @@ impl App {
                             Ok(clip) => Box::new(jgreet_anim::ClipPlayer::new(
                                 clip,
                                 glyphs.unwrap_or(GlyphSet::Blocks),
+                                p.fit
+                                    .as_deref()
+                                    .and_then(jgreet_anim::Fit::from_name)
+                                    .unwrap_or_default(),
                             )),
                             Err(e) => {
                                 warnings
@@ -362,57 +366,52 @@ impl App {
         let login = self.cfg.panes.iter().find(|p| p.is_login()).cloned();
         let rect = login_rect(&login.unwrap_or_else(PaneConfig::login_default), area, gap);
         f.render_widget(Clear, rect);
-        // Rows inside the border: drop the spacer lines first, then old
-        // messages, when the box is short.
-        let inner_h = rect.height.saturating_sub(2) as usize;
-        let roomy = inner_h >= 5 + self.messages.len().max(1);
-
         let dim = Style::new().fg(Color::DarkGray);
         let bold = Style::new().add_modifier(Modifier::BOLD);
-        let cursor = |on: bool| if on { "▏" } else { "" };
-        let mut lines = vec![Line::from(vec![
-            Span::styled("user     ", dim),
+        let cursor = |on: bool| Span::raw(if on { "▏" } else { "" });
+        let user = vec![
             Span::styled(self.user.clone(), bold),
-            Span::raw(cursor(self.stage == Stage::User)),
-        ])];
-        match &self.prompt {
+            cursor(self.stage == Stage::User),
+        ];
+        let (pass_label, pass) = match &self.prompt {
+            // Our label for hidden input; any other PAM prompt as PAM words it.
             Some((text, secret)) => {
                 let shown = if *secret {
                     "•".repeat(self.answer.chars().count())
                 } else {
                     self.answer.to_string()
                 };
-                lines.push(Line::from(vec![
-                    Span::styled(format!("{} ", text.trim()), dim),
-                    Span::raw(shown),
-                    Span::raw(cursor(self.stage == Stage::Answer)),
-                ]));
+                let label = if *secret {
+                    "pass:".into()
+                } else {
+                    text.trim().to_string()
+                };
+                (
+                    label,
+                    vec![Span::raw(shown), cursor(self.stage == Stage::Answer)],
+                )
             }
-            None if self.stage == Stage::Waiting => lines.push(Line::styled("…", dim)),
-            None => lines.push(Line::raw("")),
-        }
+            None if self.stage == Stage::Waiting => ("pass:".into(), vec![Span::styled("…", dim)]),
+            None => ("pass:".into(), vec![]),
+        };
         let session = self
             .sessions
             .get(self.selected)
             .map_or("(none)".to_string(), |s| s.label());
-        if roomy {
-            lines.push(Line::raw(""));
-        }
-        lines.push(Line::from(vec![
-            Span::styled("session  ", dim),
+        let env = Line::from(vec![
             Span::raw("◂ "),
             Span::styled(session, bold),
             Span::raw(" ▸"),
-        ]));
-        if roomy {
-            lines.push(Line::raw(""));
-        }
-        let room = inner_h.saturating_sub(lines.len());
-        let skip = self.messages.len().saturating_sub(room);
-        for (text, color) in self.messages.iter().skip(skip) {
-            lines.push(Line::styled(text.clone(), Style::new().fg(*color)));
-        }
-        let title = format!(" {} ", self.hostname);
+        ]);
+        let lines = login_lines(
+            rect.width.saturating_sub(2) as usize,
+            rect.height.saturating_sub(2) as usize,
+            [("user:".into(), user), (pass_label, pass)],
+            env,
+            &self.messages,
+        );
+        // Hostname centred in the top border, whatever the box's width.
+        let title = Line::from(format!(" {} ", self.hostname)).centered();
         f.render_widget(
             Paragraph::new(lines).block(Block::bordered().title(title)),
             rect,
@@ -468,6 +467,66 @@ fn grow(pos: u16, len: u16, min: u16, start: u16, size: u16) -> (u16, u16) {
     (lo as u16, new)
 }
 
+/// Narrowest the field column gets, so the block doesn't move while typing.
+const FIELD_W: usize = 16;
+
+/// The login box's text for an inner area of `w` x `h` cells: the two
+/// `(label, value)` rows with their colons in one column and the values
+/// left-aligned after them, the block centred across (on a field column of
+/// at least FIELD_W, so typing doesn't move it); then the session picker
+/// `env`, unlabelled and centred on its own, so it re-centres for each
+/// session; then messages, each centred on its own; the lot centred down.
+/// Short boxes drop the spacer lines first, then the oldest messages.
+fn login_lines(
+    w: usize,
+    h: usize,
+    rows: [(String, Vec<Span<'static>>); 2],
+    env: Line<'static>,
+    messages: &[(String, Color)],
+) -> Vec<Line<'static>> {
+    let dim = Style::new().fg(Color::DarkGray);
+    let label_w = rows
+        .iter()
+        .map(|(l, _)| l.chars().count())
+        .max()
+        .unwrap_or(0);
+    let value_w = rows
+        .iter()
+        .map(|(_, v)| v.iter().map(Span::width).sum::<usize>())
+        .max()
+        .unwrap_or(0)
+        .max(FIELD_W);
+    let left = " ".repeat(w.saturating_sub(label_w + 1 + value_w) / 2);
+    let roomy = h >= 5 + messages.len().max(1);
+
+    let mut out = Vec::new();
+    for (label, value) in rows {
+        let mut spans = vec![
+            Span::raw(left.clone()),
+            Span::styled(format!("{label:>label_w$} "), dim),
+        ];
+        spans.extend(value);
+        out.push(Line::from(spans));
+    }
+    if roomy {
+        out.push(Line::raw(""));
+    }
+    out.push(env.centered());
+    let room = h.saturating_sub(out.len() + usize::from(roomy));
+    let shown = &messages[messages.len().saturating_sub(room)..];
+    if roomy && !shown.is_empty() {
+        out.push(Line::raw(""));
+    }
+    for (text, color) in shown {
+        out.push(Line::styled(text.clone(), Style::new().fg(*color)).centered());
+    }
+    // Equal blank lines above and below (an odd one goes below).
+    let top = h.saturating_sub(out.len()) / 2;
+    let mut lines = vec![Line::raw(""); top];
+    lines.extend(out);
+    lines
+}
+
 fn hostname() -> String {
     std::fs::read_to_string("/etc/hostname")
         .ok()
@@ -503,6 +562,78 @@ mod tests {
         assert_eq!(l.width + r.width, 241);
         let full = pane_rect(&PaneConfig::new("life", 0, 0, 100, 100), area, 0);
         assert_eq!(full, area);
+    }
+
+    fn text(l: &Line) -> String {
+        l.spans.iter().map(|s| s.content.as_ref()).collect()
+    }
+
+    fn rows(user: &str, pass: &str) -> [(String, Vec<Span<'static>>); 2] {
+        [
+            ("user:".into(), vec![Span::raw(user.to_string())]),
+            ("pass:".into(), vec![Span::raw(pass.to_string())]),
+        ]
+    }
+
+    fn env(name: &str) -> Line<'static> {
+        Line::raw(format!("◂ {name} ▸"))
+    }
+
+    #[test]
+    fn login_text_is_centred_and_colon_aligned() {
+        let lines = login_lines(52, 9, rows("jojess", ""), env("i3 · x11"), &[]);
+        // 3 rows + 1 spacer = 4 lines in 9: 2 blank above, 3 below.
+        assert_eq!(lines.len(), 6);
+        assert!(lines[..2].iter().all(|l| text(l).is_empty()));
+        let (u, p) = (text(&lines[2]), text(&lines[3]));
+        assert!(text(&lines[4]).is_empty());
+        // Colons line up; values start one column after them.
+        let colon = u.find(':').unwrap();
+        assert_eq!(p.find(':'), Some(colon));
+        assert_eq!(&u[colon + 2..], "jojess");
+        // Block = 5 label + 1 + 16 field = 22 wide in 52: 15 each side.
+        assert_eq!(u.find('u'), Some(15));
+        // The session picker: no label, centred on its own.
+        assert_eq!(text(&lines[5]), "◂ i3 · x11 ▸");
+        assert_eq!(lines[5].alignment, Some(ratatui::layout::Alignment::Center));
+        // Typing (or another session) doesn't move the fields.
+        let typed = login_lines(
+            52,
+            9,
+            rows("jojessfurryqueer", "••••"),
+            env("sway · wayland"),
+            &[],
+        );
+        assert_eq!(text(&typed[2]).find(':'), Some(colon));
+    }
+
+    #[test]
+    fn hostname_title_is_centred_in_the_border() {
+        use ratatui::buffer::Buffer;
+        use ratatui::widgets::Widget;
+        let area = Rect::new(0, 0, 20, 3);
+        let mut buf = Buffer::empty(area);
+        Block::bordered()
+            .title(Line::from(" yori ").centered())
+            .render(area, &mut buf);
+        let top: String = (0..20).map(|x| buf[(x, 0)].symbol().to_string()).collect();
+        assert_eq!(top, "┌────── yori ──────┐");
+    }
+
+    #[test]
+    fn login_messages_centre_alone_and_short_boxes_shed_lines() {
+        let msgs = vec![("login failed".to_string(), Color::Red)];
+        let lines = login_lines(52, 9, rows("a", ""), env("i3"), &msgs);
+        let last = lines.last().unwrap();
+        assert_eq!(text(last), "login failed");
+        assert_eq!(last.alignment, Some(ratatui::layout::Alignment::Center));
+        // 3 rows + 2 spacers + 1 message = 6 lines in 9: 1 blank above.
+        assert_eq!(lines.len(), 7);
+        // A 3-row box keeps the fields and the picker, no spacers or messages.
+        let tight = login_lines(52, 3, rows("a", ""), env("i3"), &msgs);
+        assert_eq!(tight.len(), 3);
+        assert!(tight[..2].iter().all(|l| text(l).contains(':')));
+        assert_eq!(text(&tight[2]), "◂ i3 ▸");
     }
 
     #[test]

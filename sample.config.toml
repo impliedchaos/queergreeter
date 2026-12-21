@@ -65,6 +65,10 @@ mode = "1920x1080"
 # file:   for gif only: a clip name, read from <cache_dir>/clips/<name>.jgclip
 #         (install.sh makes these from ./gif/<name>.gif and
 #         /etc/jojessgreet/clips/<name>.gif), or an absolute .jgclip path
+# fit:    for gif only, how the clip fills its pane (optional):
+#         contain  whole clip, aspect kept, blank bars (default)
+#         cover    fills the pane, aspect kept, edges cropped
+#         stretch  fills the pane, aspect not kept
 # glyphs: console | blocks | braille | all  (optional; all is the prettiest
 #         and ~17x the work of blocks, so keep it for small panes)
 # border: true | false  (optional, default true: a thin box around the pane;
@@ -100,6 +104,7 @@ h = 33
 [[pane]]
 anim = "gif"
 file = "ariacorpse"
+fit = "contain"
 x = 0
 y = 33
 w = 33
@@ -115,6 +120,7 @@ h = 34
 [[pane]]
 anim = "gif"
 file = "ariatypes"
+fit = "contain"
 x = 67
 y = 33
 w = 33
@@ -131,6 +137,7 @@ h = 33
 [[pane]]
 anim = "gif"
 file = "jojessaria"
+fit = "contain"
 x = 33
 y = 67
 w = 34

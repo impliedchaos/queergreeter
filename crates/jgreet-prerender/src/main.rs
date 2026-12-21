@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use jgreet_anim::{Clip, ClipPlayer, Pane, Poke};
+use jgreet_anim::{Clip, ClipPlayer, Fit, Pane, Poke};
 use jgreet_render::{GlyphSet, Profile, Renderer};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind};
 use ratatui::layout::Rect;
@@ -19,7 +19,7 @@ use ratatui::widgets::{Block, Paragraph};
 
 const USAGE: &str = "\
 usage: jgreet-prerender IN.gif -o OUT.jgclip [--max N]     (IN.gif may be - for stdin)
-       jgreet-prerender --preview FILE [--profile P] [--glyphs G] [--size COLSxROWS]
+       jgreet-prerender --preview FILE [--profile P] [--glyphs G] [--fit F] [--size COLSxROWS]
        jgreet-prerender IN.gif -o OUT.jgclip --preview ...   (render, then preview)
 
   -o PATH          write the clip here (nothing is written without -o)
@@ -28,6 +28,7 @@ usage: jgreet-prerender IN.gif -o OUT.jgclip [--max N]     (IN.gif may be - for 
   --preview FILE   play a .gif or .jgclip in this terminal, as the greeter would
   --profile P      truecolor | 256 | console (default: detect from TERM)
   --glyphs G       console | blocks | braille | all (default blocks)
+  --fit F          contain | cover | stretch (default contain), as a pane's fit
   --size CxR       preview pane size in cells (default: most of the terminal)
   keys in preview: q / Esc quit, space pause";
 
@@ -38,6 +39,7 @@ struct Args {
     preview: Option<Option<PathBuf>>,
     profile: Option<Profile>,
     glyphs: GlyphSet,
+    fit: Fit,
     size: Option<(u16, u16)>,
 }
 
@@ -49,6 +51,7 @@ fn parse_args() -> Result<Args, String> {
         preview: None,
         profile: None,
         glyphs: GlyphSet::Blocks,
+        fit: Fit::Contain,
         size: None,
     };
     let mut it = std::env::args().skip(1).peekable();
@@ -80,6 +83,10 @@ fn parse_args() -> Result<Args, String> {
             "--glyphs" => {
                 let v = value("--glyphs")?;
                 a.glyphs = GlyphSet::from_name(&v).ok_or(format!("unknown glyphs {v}"))?;
+            }
+            "--fit" => {
+                let v = value("--fit")?;
+                a.fit = Fit::from_name(&v).ok_or(format!("unknown fit {v}"))?;
             }
             "--size" => {
                 let v = value("--size")?;
@@ -185,7 +192,7 @@ fn preview(clip: Clip, args: &Args) -> io::Result<()> {
         profile,
         args.glyphs
     );
-    let mut pane = Pane::new(Box::new(ClipPlayer::new(clip, args.glyphs)));
+    let mut pane = Pane::new(Box::new(ClipPlayer::new(clip, args.glyphs, args.fit)));
     let mut terminal = ratatui::init();
     let result = (|| -> io::Result<()> {
         let mut last = Instant::now();

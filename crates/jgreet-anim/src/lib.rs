@@ -18,7 +18,7 @@ use ratatui_core::buffer::Buffer;
 use ratatui_core::layout::Rect;
 
 pub use bonsai::Bonsai;
-pub use clip::{Clip, ClipPlayer};
+pub use clip::{Clip, ClipPlayer, Fit};
 pub use fire::Fire;
 pub use life::Life;
 pub use matrix::Matrix;

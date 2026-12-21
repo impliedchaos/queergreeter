@@ -47,10 +47,9 @@ fn header(line: &str) -> Option<Option<&str>> {
     let t = line.trim();
     if t.starts_with("[[") {
         Some(None)
-    } else if let Some(rest) = t.strip_prefix('[') {
-        Some(rest.split(']').next().map(str::trim))
     } else {
-        None
+        t.strip_prefix('[')
+            .map(|rest| rest.split(']').next().map(str::trim))
     }
 }
 
@@ -62,8 +61,10 @@ fn line_key(line: &str) -> Option<&str> {
     }
     let (k, _) = t.split_once('=')?;
     let k = k.trim();
-    (!k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
-        .then_some(k)
+    (!k.is_empty()
+        && k.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+    .then_some(k)
 }
 
 /// The line range of `section` (None = top level, before any header),
@@ -155,7 +156,10 @@ mod tests {
         let over = "gap = 3\n[display]\nspan = true\n";
         let out = merge(base, over, "o").unwrap();
         assert!(out.starts_with("fps = 30\ngap = 3  # o\n"), "{out}");
-        assert!(out.contains("mode = \"1920x1080\"\nspan = true  # o\n"), "{out}");
+        assert!(
+            out.contains("mode = \"1920x1080\"\nspan = true  # o\n"),
+            "{out}"
+        );
         let (cfg, w) = Config::parse(&out);
         assert!(w.is_empty() && cfg.gap == 3 && cfg.display.span, "{w:?}");
     }
