@@ -7,6 +7,12 @@ console, in X11, or under Wayland (cage).
 
 Personal project, GPL-3.0-or-later. Not published anywhere.
 
+**Dependencies:** greetd, plus per display path (TTY / X11 / Wayland /
+XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**.
+
+**Docs:** [docs/PANES.md](docs/PANES.md) · [TODO.md](TODO.md) ·
+[sample.config.toml](sample.config.toml)
+
 ```
  ┌────────────┐                                      ┌────────────┐
  │ ▀▄█ ▄▀ ▄   │      ┌ niwaishi ───────────────┐     │ ░▒▓█▓▒░▒▓  │
