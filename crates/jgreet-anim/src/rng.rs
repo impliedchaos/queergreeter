@@ -1,4 +1,4 @@
-//! Tiny xorshift64* generator (from gayncmpcpp's `life.rs`). Decorative use
+//! Tiny xorshift64* generator (from fifo's `life.rs`, vendored in gayncmpcpp). Decorative use
 //! only: never for anything security-related.
 
 #[derive(Clone, Debug)]

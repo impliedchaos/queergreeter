@@ -243,6 +243,6 @@ Packages per path: [docs/PACKAGES.md](docs/PACKAGES.md).
 
 ## Credits
 
-Borrowed code (termimg, gayncmpcpp) and ideas (greetd, tuigreet, disgreet,
+Borrowed code (termimg, fifo via gayncmpcpp) and ideas (greetd, tuigreet, disgreet,
 cbonsai, the Doom fire): [CREDITS.md](CREDITS.md). Crate licences:
 [THIRD-PARTY.md](THIRD-PARTY.md), regenerated with `scripts/third-party.sh`.

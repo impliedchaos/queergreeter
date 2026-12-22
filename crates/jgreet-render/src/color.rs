@@ -124,7 +124,7 @@ impl std::ops::Add for Oklab {
     }
 }
 
-/// HSV to RGB; all inputs 0..1 (hue wraps). From gayncmpcpp's `vis.rs`.
+/// HSV to RGB; all inputs 0..1 (hue wraps). From fifo's `vis.rs` (vendored in gayncmpcpp); see CREDITS.md.
 pub fn hsv(h: f64, s: f64, v: f64) -> Rgb {
     let h = h.rem_euclid(1.0);
     let (s, v) = (s.clamp(0.0, 1.0), v.clamp(0.0, 1.0));

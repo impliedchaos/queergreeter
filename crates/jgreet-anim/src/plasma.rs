@@ -1,4 +1,4 @@
-//! Sum-of-sines plasma, after gayncmpcpp's `draw_plasma`. With no music, it
+//! Sum-of-sines plasma, after fifo's `draw_plasma` (vendored in gayncmpcpp). With no music, it
 //! drifts on its own; keypresses send a ripple out from the centre (the beat
 //! of the original) and a failed login also kicks the hue.
 

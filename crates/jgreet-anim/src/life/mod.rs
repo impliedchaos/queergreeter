@@ -1,4 +1,4 @@
-//! Game of Life pane. Colouring and trails follow gayncmpcpp's `draw_life`;
+//! Game of Life pane. Colouring and trails follow fifo's `draw_life` (vendored in gayncmpcpp);
 //! with no music to seed it, splats fall at random on a timer, R-pentominoes
 //! drop now and then, and typing seeds a little extra.
 

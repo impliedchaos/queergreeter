@@ -1,5 +1,5 @@
 //! Conway's Game of Life on a torus, with cell ages and fading ghosts of dead
-//! cells. Adapted from gayncmpcpp (`rust/vendor/fifo/src/life.rs`): the RNG is
+//! cells. Adapted from fifo (`src/life.rs`, vendored in gayncmpcpp as `rust/vendor/fifo`): the RNG is
 //! passed in, and an empty grid is safe to use.
 
 use crate::rng::Rng;
