@@ -6,6 +6,12 @@
 #   JGREET_PROFILE  override the colour profile: auto | truecolor | 256 | console
 #   JGREET_NOBUILD  set to skip `cargo build --release`
 #   JGREET_CLIP_MAX clip size for ./gif renders (default 240)
+#   JGREET_SAMPLE   config to base the test on (default sample.config.toml)
+#
+# `--config FILE` on any test script's command line means JGREET_SAMPLE=FILE:
+# the test still gets a /tmp copy with its own readable cache (the real
+# /var/cache/jojessgreet is readable only by the greeter user, so pointing
+# the greeter straight at an installed-style config would lose its GIFs).
 
 set -eu
 
@@ -14,6 +20,21 @@ BIN="$ROOT/target/release/jojessgreet"
 
 die() { echo "${0##*/}: $*" >&2; exit 1; }
 say() { echo "${0##*/}: $*" >&2; }
+
+# Pull --config FILE / --config=FILE out of the script's arguments (this file
+# is sourced, so `set --` rewrites the caller's "$@").
+n=$#
+while [ "$n" -gt 0 ]; do
+    a=$1; shift; n=$((n - 1))
+    case "$a" in
+        --config)
+            [ "$n" -gt 0 ] || { echo "${0##*/}: --config needs a FILE" >&2; exit 2; }
+            JGREET_SAMPLE=$1; shift; n=$((n - 1)) ;;
+        --config=*) JGREET_SAMPLE=${a#--config=} ;;
+        *) set -- "$@" "$a" ;;
+    esac
+done
+unset n a
 
 [ "$(id -u)" -ne 0 ] || die "run as yourself, not root (it calls sudo when it needs to)"
 
@@ -24,15 +45,18 @@ build() {
 }
 
 # make_config NAME: writes /tmp/jgreet-NAME.toml from sample.config.toml (or
-# $JGREET_SAMPLE, e.g. sample.showcase.toml; relative to the repo) with
+# $JGREET_SAMPLE / --config, e.g. sample.stack.toml) with
 # its cache in /tmp/jgreet-cache-NAME, renders ./gif/*.gif into that cache's
 # clips/ (like install.sh does for the real cache, which only the greeter
 # user can read), and prints the config path.
 make_config() {
     cfg="/tmp/jgreet-$1.toml"
+    src=${JGREET_SAMPLE:-sample.config.toml}
+    [ -f "$src" ] || src="$ROOT/$src"   # relative to here, else to the repo
+    [ -f "$src" ] || die "no such config: ${JGREET_SAMPLE:-sample.config.toml}"
     sed -e "s|^cache_dir = .*|cache_dir = \"/tmp/jgreet-cache-$1\"|" \
         -e "s|^profile = .*|profile = \"${JGREET_PROFILE:-auto}\"|" \
-        "$ROOT/${JGREET_SAMPLE:-sample.config.toml}" > "$cfg"
+        "$src" > "$cfg"
     render_clips "/tmp/jgreet-cache-$1/clips"
     echo "$cfg"
 }

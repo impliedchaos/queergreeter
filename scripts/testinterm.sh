@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run the greeter in mock mode right here, in the current terminal.
-#   scripts/testinterm.sh [extra greeter args]
+#   scripts/testinterm.sh [--config FILE] [extra greeter args]
 #   JGREET_PROFILE=console scripts/testinterm.sh   # preview the console look
 . "$(dirname "$0")/lib.sh"
 

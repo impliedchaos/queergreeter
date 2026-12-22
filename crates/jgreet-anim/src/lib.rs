@@ -22,6 +22,7 @@ pub mod warp;
 use jgreet_render::{GlyphSet, Pixels, Renderer, Rgb};
 use ratatui_core::buffer::Buffer;
 use ratatui_core::layout::Rect;
+use ratatui_core::style::Color;
 
 pub use bonsai::Bonsai;
 pub use clip::{Clip, ClipPlayer, Fit};
@@ -99,6 +100,7 @@ pub struct Pane {
     px: Pixels,
     sized: bool,
     pulse: Option<effect::Pulse>,
+    background: Color,
 }
 
 impl Pane {
@@ -108,7 +110,15 @@ impl Pane {
             px: Pixels::default(),
             sized: false,
             pulse: None,
+            background: Color::Reset,
         }
+    }
+
+    /// What black pixels show: a colour from [`Renderer::background`], or
+    /// `Color::Reset` (the default) for the terminal's own background.
+    pub fn with_background(mut self, background: Color) -> Self {
+        self.background = background;
+        self
     }
 
     /// Keypress pulse on or off. An animation with its own pulse (plasma)
@@ -154,7 +164,7 @@ impl Pane {
         if let Some(p) = &self.pulse {
             p.apply(&mut self.px);
         }
-        renderer.draw(&self.px, self.anim.glyphs(), area, buf);
+        renderer.draw_on(&self.px, self.anim.glyphs(), area, buf, self.background);
     }
 }
 

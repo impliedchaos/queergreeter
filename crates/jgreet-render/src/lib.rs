@@ -48,6 +48,19 @@ impl Renderer {
     /// Draws `px` into `area` of `buf`, top-left aligned and clipped to both.
     /// All-black cells become blank cells with the terminal's own background.
     pub fn draw(&self, px: &Pixels, glyphs: GlyphSet, area: Rect, buf: &mut Buffer) {
+        self.draw_on(px, glyphs, area, buf, Color::Reset);
+    }
+
+    /// Like [`Renderer::draw`], but black pixels show `background` (a colour
+    /// from [`Renderer::background`], or `Color::Reset` for the terminal's).
+    pub fn draw_on(
+        &self,
+        px: &Pixels,
+        glyphs: GlyphSet,
+        area: Rect,
+        buf: &mut Buffer,
+        background: Color,
+    ) {
         let area = area.intersection(buf.area);
         let symbols = self.profile.glyphs(glyphs).symbols();
         let cols = area.width.min(px.cols());
@@ -60,6 +73,7 @@ impl Renderer {
                 };
                 if raw.iter().all(|c| c.is_black()) {
                     cell.reset();
+                    cell.set_bg(background);
                     continue;
                 }
                 let lab = raw.map(Oklab::from_rgb);
@@ -86,19 +100,24 @@ impl Renderer {
                 match (fg, bg) {
                     (None, None) => {
                         cell.reset();
+                        cell.set_bg(background);
                     }
                     (Some(f), None) => {
-                        cell.set_char(ch).set_fg(f).set_bg(Color::Reset);
+                        cell.set_char(ch).set_fg(f).set_bg(background);
                     }
                     // Black foreground: Reset there would be the terminal's
                     // default *text* colour (white specks on edges). Use the
                     // inverse glyph instead, so black lands in the background.
                     (None, Some(b)) => match inverse(symbols, ch) {
                         Some(inv) => {
-                            cell.set_char(inv).set_fg(b).set_bg(Color::Reset);
+                            cell.set_char(inv).set_fg(b).set_bg(background);
                         }
                         None => {
-                            cell.set_char(ch).set_fg(self.black()).set_bg(b);
+                            let black = match background {
+                                Color::Reset => self.black(),
+                                c => c,
+                            };
+                            cell.set_char(ch).set_fg(black).set_bg(b);
                         }
                     },
                     (Some(f), Some(b)) => {
@@ -111,6 +130,25 @@ impl Renderer {
 }
 
 impl Renderer {
+    /// `c` as a cell background for this profile: exact in truecolor, the
+    /// nearest palette entry otherwise (the console has 8 background colours).
+    /// Black is an explicit black, not the terminal's default.
+    pub fn background(&self, c: Rgb) -> Color {
+        if c.is_black() {
+            return self.black();
+        }
+        let lab = Oklab::from_rgb(c);
+        match self.profile {
+            Profile::Truecolor => Color::Rgb(c.r, c.g, c.b),
+            Profile::Indexed256 => {
+                indexed_color(self.pal256.nearest(lab)).unwrap_or_else(|| self.black())
+            }
+            Profile::Console16 => {
+                console_color(self.bg8.nearest(lab)).unwrap_or_else(|| self.black())
+            }
+        }
+    }
+
     /// An explicit black, for the rare cell with no inverse glyph.
     fn black(&self) -> Color {
         match self.profile {
@@ -162,6 +200,22 @@ fn console_color(i: u8) -> Option<Color> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn black_pixels_take_the_given_background() {
+        for profile in [Profile::Truecolor, Profile::Indexed256, Profile::Console16] {
+            let r = Renderer::new(profile);
+            let grey = r.background(Rgb::new(0x40, 0x40, 0x40));
+            assert_ne!(grey, Color::Reset);
+            assert_eq!(r.background(Rgb::BLACK), r.black());
+            let mut px = Pixels::new(4, 2);
+            px.set(0, 0, Rgb::new(255, 0, 0)); // cell 0: partly red, rest black
+            let mut buf = Buffer::empty(Rect::new(0, 0, 2, 1));
+            r.draw_on(&px, GlyphSet::Blocks, buf.area, &mut buf, grey);
+            assert_eq!(buf[(1, 0)].bg, grey, "{profile:?}: all-black cell");
+            assert_eq!(buf[(0, 0)].bg, grey, "{profile:?}: black part of a cell");
+        }
+    }
 
     #[test]
     fn draws_every_profile_at_odd_sizes_without_panicking() {

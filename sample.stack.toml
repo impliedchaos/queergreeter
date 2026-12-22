@@ -1,0 +1,94 @@
+# jojessgreet stacked-panes config: one big thunderstorm behind everything,
+# a couple of panes floating over it, and a tiny login box on top.
+#
+# Stacking: panes are drawn in the order they appear in this file, and each
+# one is opaque (its border and its inside), so a later pane covers whatever
+# earlier panes drew there. The login pane always goes on top, wherever it is
+# listed. Put background panes first and foreground panes last.
+#
+# Every key is explained in sample.config.toml; this file sets only the
+# panes plus the few keys needed to run it. Try it without installing:
+#   JGREET_SAMPLE=sample.stack.toml scripts/testinterm.sh
+# Check it:
+#   target/release/jojessgreet --lint --config sample.stack.toml
+# To use it for real:  ./install.sh --config sample.stack.toml
+# The ariatypes pane needs ./gif/ariatypes.gif, rendered by install.sh (or
+# the test scripts); without it that pane is skipped with a warning.
+
+default_session = "i3"
+hide_sessions = ["lightdm-xsession"]
+x_wrapper = "startx /usr/bin/env"
+profile = "auto"
+fps = 30
+cache_dir = "/var/cache/jojessgreet"
+# 1 empty cell between the background pane's border and the screen edge.
+gap = 1
+# Black behind and between the panes, and inside them, instead of the
+# terminal's own background (alacritty's grey). Panes can set their own.
+background = "black"
+
+[display]
+primary = "eDP-1"
+mirror = true
+span = false
+mode = "1920x1080"
+
+# --- background: the whole screen ---
+[[pane]]
+anim = "thunderstorm"
+pulse = true
+x = 0
+y = 0
+w = 100
+h = 100
+
+# --- floating over the storm, behind the login box ---
+[[pane]]
+anim = "gif"
+file = "ariatypes"
+fit = "stretch"
+#pulse = true
+x = 8
+y = 10
+w = 32
+h = 32
+
+[[pane]]
+anim = "gif"
+file = "ariacorpse"
+fit = "stretch"
+#pulse = true
+x = 66
+y = 20
+w = 32
+h = 32
+
+[[pane]]
+anim = "life"
+x = 4
+y = 67
+w = 32
+h = 32
+
+
+[[pane]]
+anim = "gif"
+pulse = true
+file = "jojessaria"
+fit = "stretch"
+x = 62
+y = 56
+w = 32
+h = 32
+
+# --- foreground: login, centred ---
+# 12% x 5% of the screen; the box grows to at least 30 x 5 cells to stay
+# usable, so on most screens it ends up exactly that size.
+# Grey (alacritty's default background) just for the login box.
+[[pane]]
+anim = "login"
+background = "#181818"
+x = 44
+y = 47
+w = 12
+h = 5

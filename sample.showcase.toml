@@ -7,8 +7,7 @@
 #   JGREET_SAMPLE=sample.showcase.toml scripts/testinterm.sh
 # Check it:
 #   target/release/jojessgreet --lint --config sample.showcase.toml
-# To use it for real, copy it to /etc/jojessgreet/config.toml (install.sh
-# deploys sample.config.toml, not this file).
+# To use it for real:  ./install.sh --config sample.showcase.toml
 
 default_session = "i3"
 hide_sessions = ["lightdm-xsession"]

@@ -35,6 +35,11 @@ cache_dir = "/var/cache/jojessgreet"
 # their borders, on any screen size.
 gap = 1
 
+# Background behind and between the panes: terminal (the terminal's own,
+# e.g. alacritty's grey), black, or "#rrggbb". Panes can override it with
+# their own `background` (see below).
+background = "terminal"
+
 # Monitors, for the X11 launch path (contrib/x11-session.sh).
 [display]
 # Main display, by xrandr name; check with `xrandr --query`. Intel names
@@ -56,8 +61,10 @@ span = false
 mode = "1920x1080"
 
 # Panes: rectangles in PERCENT of the screen (x, y = top-left corner; w, h =
-# size), so a layout fits any resolution and font. Panes may overlap; the
-# login pane is drawn last, on top, with a blank background.
+# size), so a layout fits any resolution and font. Panes may overlap and
+# stack: they're drawn in file order and each is opaque, so a later pane
+# covers earlier ones; the login pane always goes on top. See
+# sample.stack.toml for a full-screen background with panes floating over it.
 # anim:   life | plasma | fire | matrix | bonsai | bonsai-sakura | rainstorm |
 #         thunderstorm | fog | warp | gif | login
 #         exactly ONE pane must be login: the login box goes there (grown to
@@ -74,6 +81,9 @@ mode = "1920x1080"
 #         and ~17x the work of blocks, so keep it for small panes)
 # border: true | false  (optional, default true: a thin box around the pane;
 #         the login box always has one)
+# background: terminal | black | "#rrggbb"  (optional; any pane, login
+#         included): what the pane's black pixels and blank cells show.
+#         Unset = the screen's `background` above.
 # pulse:  true | false  (optional; any pane, gif included): on a keypress or
 #         failed login a ring spreads from the pane's centre (faintly over
 #         blank background) and the picture flashes brighter, fading in under

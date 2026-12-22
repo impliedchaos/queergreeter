@@ -5,6 +5,9 @@
 #                                make /etc/jojessgreet/config.toml the sample
 #                                (+ hosts/<hostname>.toml); a different old
 #                                one is kept as config.toml.bak-<timestamp>
+#   ./install.sh --config FILE   deploy FILE instead of sample.config.toml
+#                                (e.g. sample.stack.toml; host overrides
+#                                still laid over it)
 #   ./install.sh --dry-run       show what would happen, change nothing
 #   ./install.sh --keep-config   leave /etc/jojessgreet/config.toml alone
 #                                (none = the greeter's built-in defaults)
@@ -15,7 +18,8 @@
 #                                cache); /etc/jojessgreet is always kept
 #
 # Per-host overrides: if hosts/<hostname>.toml exists (JGREET_HOST=name picks
-# another), the config deployed and compared is sample.config.toml with that
+# another), the config deployed and compared is sample.config.toml (or the
+# --config file) with that
 # file's values laid over it (jojessgreet --merge), e.g. [display] primary.
 #
 # GIF panes: GIFs in ./gif/<name>.gif (next to this script) and
@@ -45,19 +49,30 @@ ROOT=$(cd "$(dirname "$0")" && pwd)
 BIN="$ROOT/target/release/jojessgreet"
 PRERENDER="$ROOT/target/release/jgreet-prerender"
 
-dry=; update_config=1; build=1; uninstall=; purge=
-for a in "$@"; do
+dry=; update_config=1; build=1; uninstall=; purge=; config=
+while [ $# -gt 0 ]; do
+    a=$1; shift
     case "$a" in
+        --config)
+            [ $# -gt 0 ] || { echo "install.sh: --config needs a FILE" >&2; exit 2; }
+            config=$1; shift ;;
+        --config=*) config=${a#--config=} ;;
         --dry-run) dry=1 ;;
         --keep-config) update_config= ;;
         --with-config | --update-config) update_config=1 ;;
         --no-build) build= ;;
         --uninstall) uninstall=1 ;;
         --purge) purge=1 ;;
-        -h | --help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "install.sh: unknown option $a (try --help)" >&2; exit 2 ;;
     esac
 done
+if [ -n "$config" ]; then
+    [ -z "$update_config" ] && { echo "install.sh: --config and --keep-config contradict each other" >&2; exit 2; }
+    [ -f "$config" ] || { echo "install.sh: --config $config: no such file" >&2; exit 2; }
+    # Absolute, since the rest of the script works from the repo root.
+    config=$(cd "$(dirname "$config")" && pwd)/$(basename "$config")
+fi
 [ -z "$purge" ] || [ -n "$uninstall" ] || { echo "install.sh: --purge goes with --uninstall" >&2; exit 2; }
 
 say() { echo "install.sh: $*" >&2; }
@@ -163,24 +178,28 @@ for b in "$BIN" "$PRERENDER"; do
     [ -x "$b" ] || [ -n "$dry" ] || die "$b missing; build it first"
 done
 
-# The config to deploy: the sample, plus this host's overrides if any.
-SAMPLE="$ROOT/sample.config.toml"
+# The config to deploy: the sample (or --config), plus this host's overrides.
+SAMPLE=${config:-$ROOT/sample.config.toml}
+case "$SAMPLE" in
+    "$ROOT"/*) sample_name=${SAMPLE#"$ROOT"/} ;;
+    *) sample_name=$SAMPLE ;;
+esac
 host=${JGREET_HOST:-$(uname -n)}; host=${host%%.*}
 HOSTCONF="$ROOT/hosts/$host.toml"
-want=$SAMPLE; want_name=sample.config.toml
+want=$SAMPLE; want_name=$sample_name
 if [ -e "$HOSTCONF" ]; then
     if [ -x "$BIN" ]; then
         merged=$(mktemp "${TMPDIR:-/tmp}/jojessgreet-config.XXXXXX")
         trap 'rm -f "$merged"' EXIT
         "$BIN" --merge "$SAMPLE" "$HOSTCONF" > "$merged" ||
             die "fix hosts/$host.toml first (merging it onto the sample failed)"
-        want=$merged; want_name="sample.config.toml + hosts/$host.toml"
+        want=$merged; want_name="$sample_name + hosts/$host.toml"
         say "host $host: config is $want_name"
     else
         say "not built yet, so hosts/$host.toml wasn't merged or checked"
     fi
 else
-    say "host $host: no hosts/$host.toml, config is sample.config.toml as is"
+    say "host $host: no hosts/$host.toml, config is $sample_name as is"
 fi
 
 # The config that will be in effect must be valid, with exactly one
@@ -207,7 +226,7 @@ as_root install -d -m 755 "$PREFIX" "$PREFIX/bin" "$PREFIX/share" "$PREFIX/share
 as_root install -m 755 "$BIN" "$PRERENDER" "$ROOT/contrib/jojessgreet-x11" "$ROOT/contrib/jojessgreet-cage" "$PREFIX/bin/"
 as_root install -m 755 "$ROOT/contrib/x11-session.sh" "$ROOT/contrib/cage-session.sh" "$PREFIX/share/"
 as_root install -m 644 "$ROOT/contrib/i3-greeter.conf" "$ROOT/contrib/alacritty.toml" \
-    "$ROOT/sample.config.toml" "$PREFIX/share/"
+    "$ROOT"/sample*.toml "$PREFIX/share/"
 as_root install -m 644 "$ROOT/README.md" "$ROOT/docs/PACKAGES.md" "$ROOT/docs/PANES.md" "$PREFIX/share/doc/"
 as_root touch "$MARKER"
 
@@ -318,9 +337,9 @@ elif [ -e "$ETC/config.toml" ] && cmp -s "$want" "$ETC/config.toml"; then
 elif [ -e "$ETC/config.toml" ]; then
     say "config: the greeter reads $ETC/config.toml, which DIFFERS from"
     echo "  $want_name. Edits to those don't reach the login screen." >&2
-    echo "  To use the sample there:  ./install.sh   (without --keep-config; backs up the old one)" >&2
+    echo "  To use it there:  ./install.sh${config:+ --config $sample_name}   (without --keep-config; backs up the old one)" >&2
     echo "  To see the difference:    diff $ETC/config.toml $want" >&2
 else
     say "config: no $ETC/config.toml, so the greeter uses its BUILT-IN defaults,"
-    echo "  not $want_name. To use it:  ./install.sh   (without --keep-config)" >&2
+    echo "  not $want_name. To use it:  ./install.sh${config:+ --config $sample_name}   (without --keep-config)" >&2
 fi

@@ -18,7 +18,7 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 use ratatui::{DefaultTerminal, Frame};
 use zeroize::Zeroizing;
 
-use crate::config::{Config, PaneConfig};
+use crate::config::{Config, PaneConfig, parse_background};
 use crate::greetd::{FromGreetd, ToGreetd};
 use crate::remember::Remember;
 use crate::sessions::Session;
@@ -75,6 +75,7 @@ impl App {
         mock: bool,
     ) -> Self {
         let remember = Remember::new(&cfg.cache_dir);
+        let renderer = Renderer::new(cfg.profile());
         let mut rng = Rng::from_time();
         let mut warnings = warnings;
         let panes = if cfg.fps == 0 {
@@ -106,7 +107,8 @@ impl App {
                     } else {
                         jgreet_anim::by_name(&p.anim, &mut rng, glyphs)?
                     };
-                    let pane = Pane::new(anim);
+                    let pane = Pane::new(anim)
+                        .with_background(bg_color(&renderer, p.background_rgb(&cfg.background)));
                     let pane = match p.pulse {
                         Some(on) => pane.with_pulse(on),
                         None => pane,
@@ -122,7 +124,7 @@ impl App {
         let selected =
             crate::sessions::pick(&sessions, remembered.as_deref(), &cfg.default_session);
         let mut app = App {
-            renderer: Renderer::new(cfg.profile()),
+            renderer,
             hostname: hostname(),
             mock,
             sessions,
@@ -357,10 +359,20 @@ impl App {
         let area = f.area();
         let border = Style::new().fg(Color::DarkGray);
         let gap = self.cfg.gap;
+        let screen_bg = bg_color(
+            &self.renderer,
+            parse_background(&self.cfg.background).flatten(),
+        );
+        if screen_bg != Color::Reset {
+            f.render_widget(Block::new().style(Style::new().bg(screen_bg)), area);
+        }
         for (cfg, pane) in &mut self.panes {
             let mut rect = pane_rect(cfg, area, gap);
+            let pane_bg = bg_color(&self.renderer, cfg.background_rgb(&self.cfg.background));
             if cfg.border && rect.width > 2 && rect.height > 2 {
-                let block = Block::bordered().border_style(border);
+                let block = Block::bordered()
+                    .border_style(border)
+                    .style(Style::new().bg(pane_bg));
                 let inner = block.inner(rect);
                 f.render_widget(block, rect);
                 rect = inner;
@@ -368,8 +380,15 @@ impl App {
             pane.render(rect, f.buffer_mut(), &self.renderer);
         }
 
-        let login = self.cfg.panes.iter().find(|p| p.is_login()).cloned();
-        let rect = login_rect(&login.unwrap_or_else(PaneConfig::login_default), area, gap);
+        let login = self
+            .cfg
+            .panes
+            .iter()
+            .find(|p| p.is_login())
+            .cloned()
+            .unwrap_or_else(PaneConfig::login_default);
+        let login_bg = bg_color(&self.renderer, login.background_rgb(&self.cfg.background));
+        let rect = login_rect(&login, area, gap);
         f.render_widget(Clear, rect);
         let dim = Style::new().fg(Color::DarkGray);
         let bold = Style::new().add_modifier(Modifier::BOLD);
@@ -418,10 +437,17 @@ impl App {
         // Hostname centred in the top border, whatever the box's width.
         let title = Line::from(format!(" {} ", self.hostname)).centered();
         f.render_widget(
-            Paragraph::new(lines).block(Block::bordered().title(title)),
+            Paragraph::new(lines)
+                .block(Block::bordered().title(title))
+                .style(Style::new().bg(login_bg)),
             rect,
         );
     }
+}
+
+/// A background setting as a cell colour; `None` = the terminal's own.
+fn bg_color(renderer: &Renderer, rgb: Option<jgreet_render::Rgb>) -> Color {
+    rgb.map_or(Color::Reset, |c| renderer.background(c))
 }
 
 /// A pane's rectangle: its percentages of the screen less `gap` cells all
@@ -543,6 +569,67 @@ fn hostname() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Panes stack in config order: each is opaque (border and inside), so a
+    /// later pane hides whatever earlier panes drew there, and the login box
+    /// goes on top of everything.
+    #[test]
+    fn later_panes_stack_on_top_and_login_is_topmost() {
+        let toml = "gap = 1\ncache_dir = \"/nonexistent\"\n\
+            [[pane]]\nanim = \"plasma\"\nx = 0\ny = 0\nw = 100\nh = 100\n\
+            [[pane]]\nanim = \"plasma\"\nx = 20\ny = 20\nw = 40\nh = 40\n\
+            [[pane]]\nanim = \"login\"\nx = 50\ny = 50\nw = 10\nh = 10\n";
+        let (cfg, warnings) = Config::parse(toml);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let (_tx2, rx2) = std::sync::mpsc::channel();
+        let mut app = App::new(cfg.clone(), vec![], vec![], (tx, rx2), true);
+        let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).unwrap();
+        term.draw(|f| app.draw(f)).unwrap();
+        let buf = term.backend().buffer();
+        let area = Rect::new(0, 0, 120, 40);
+        let sym = |x, y| buf[(x, y)].symbol().to_string();
+
+        // The background pane's border runs round the screen, 1 cell in.
+        let bg = pane_rect(&cfg.panes[0], area, 1);
+        assert_eq!((bg.x, bg.y), (1, 1));
+        assert_eq!(sym(bg.x, bg.y), "┌");
+        // The middle pane's corners sit on top of the background's interior.
+        let mid = pane_rect(&cfg.panes[1], area, 1);
+        assert_eq!(sym(mid.x, mid.y), "┌");
+        assert_eq!(sym(mid.right() - 1, mid.y), "┐");
+        // The login box covers the middle pane's bottom-right corner.
+        let login = login_rect(&cfg.panes[2], area, 1);
+        assert!(login.contains((mid.right() - 1, mid.bottom() - 1).into()));
+        assert_eq!(sym(login.x, login.y), "┌");
+        assert_ne!(sym(mid.right() - 1, mid.bottom() - 1), "┘");
+    }
+
+    #[test]
+    fn screen_pane_and_login_backgrounds_are_painted() {
+        let toml = "background = \"black\"\nprofile = \"truecolor\"\ncache_dir = \"/nonexistent\"\n\
+            [[pane]]\nanim = \"plasma\"\nx = 0\ny = 0\nw = 30\nh = 30\nbackground = \"#102030\"\n\
+            [[pane]]\nanim = \"login\"\nx = 50\ny = 50\nw = 10\nh = 10\nbackground = \"#181818\"\n";
+        let (cfg, warnings) = Config::parse(toml);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let (_tx2, rx2) = std::sync::mpsc::channel();
+        let mut app = App::new(cfg.clone(), vec![], vec![], (tx, rx2), true);
+        let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).unwrap();
+        term.draw(|f| app.draw(f)).unwrap();
+        let buf = term.backend().buffer();
+        // Screen edge (outside every pane): black.
+        assert_eq!(buf[(0, 39)].bg, Color::Rgb(0, 0, 0));
+        // The pane's border cell takes the pane's colour.
+        let pane = pane_rect(&cfg.panes[0], Rect::new(0, 0, 120, 40), 1);
+        assert_eq!(buf[(pane.x, pane.y)].bg, Color::Rgb(0x10, 0x20, 0x30));
+        // Inside the login box: its grey.
+        let login = login_rect(&cfg.panes[1], Rect::new(0, 0, 120, 40), 1);
+        assert_eq!(
+            buf[(login.x + 1, login.bottom() - 2)].bg,
+            Color::Rgb(0x18, 0x18, 0x18)
+        );
+    }
 
     #[test]
     fn login_box_uses_its_pane_and_grows_when_tiny() {

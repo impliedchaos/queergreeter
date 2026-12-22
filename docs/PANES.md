@@ -32,8 +32,15 @@ border = true        # optional, default true: thin box around the pane
 fit = "cover"        # gif only, optional: contain (default) | cover | stretch
 ```
 
-- Panes may overlap the login box; the box is drawn on top with a blank
-  background.
+- Backgrounds: `background` at the top of the config (`terminal`, `black` or
+  `"#rrggbb"`) fills the screen behind and between panes; a pane's own
+  `background` (login included) colours its black pixels and blank cells.
+  `terminal` leaves the terminal's own (alacritty's default is a dark grey).
+  Off truecolor, colours snap to the nearest palette entry (8 on the console).
+- Panes stack: they're drawn in config order and each is opaque (border
+  and inside), so a later pane covers earlier ones where they overlap. The
+  login box is always drawn last, on top, with a blank background. Example:
+  `sample.stack.toml` (a full-screen thunderstorm with panes floating over it).
 - Borders use plain box-drawing glyphs (`┌─┐│└┘`), which the console font
   has too; the animation draws inside the border.
 - `gap = 1` (top level, 0 to 10): empty cells around the screen edge and

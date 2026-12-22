@@ -27,6 +27,9 @@ pub struct Config {
     pub cache_dir: String,
     /// Empty cells around the screen edge and between panes (at most 10).
     pub gap: u16,
+    /// Screen background behind and between panes: `terminal` (the
+    /// terminal's own, e.g. alacritty's grey), `black`, or `#rrggbb`.
+    pub background: String,
     pub display: DisplayConfig,
     #[serde(rename = "pane")]
     pub panes: Vec<PaneConfig>,
@@ -59,8 +62,9 @@ impl Default for DisplayConfig {
     }
 }
 
-/// A pane, positioned in percent of the screen (0..=100). Panes may run under
-/// the login box; the box is drawn on top with a blank background.
+/// A pane, positioned in percent of the screen (0..=100). Panes stack in
+/// config order (each is opaque, later on top); the login box is always
+/// drawn last, on top of everything, with a blank background.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct PaneConfig {
@@ -83,6 +87,30 @@ pub struct PaneConfig {
     /// `false` off, unset = the animation's own default (plasma pulses by
     /// itself, nothing else does). Works on every pane, gif included.
     pub pulse: Option<bool>,
+    /// What this pane's black pixels and blank cells show (`terminal`,
+    /// `black` or `#rrggbb`); unset = the screen's `background`.
+    pub background: Option<String>,
+}
+
+/// A background setting: `Some(None)` = the terminal's own, `Some(Some(c))`
+/// = that colour, `None` = not a valid setting.
+pub fn parse_background(s: &str) -> Option<Option<jgreet_render::Rgb>> {
+    let s = s.trim();
+    match s {
+        "terminal" => return Some(None),
+        "black" => return Some(Some(jgreet_render::Rgb::BLACK)),
+        _ => {}
+    }
+    let hex = s.strip_prefix('#')?;
+    if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+    Some(Some(jgreet_render::Rgb {
+        r: byte(0)?,
+        g: byte(2)?,
+        b: byte(4)?,
+    }))
 }
 
 fn yes() -> bool {
@@ -112,7 +140,13 @@ impl PaneConfig {
             file: None,
             fit: None,
             pulse: None,
+            background: None,
         }
+    }
+
+    /// This pane's background: its own setting, else the screen's.
+    pub fn background_rgb(&self, screen: &str) -> Option<jgreet_render::Rgb> {
+        parse_background(self.background.as_deref().unwrap_or(screen)).flatten()
     }
 }
 
@@ -127,6 +161,7 @@ impl Default for Config {
             fps: 30,
             cache_dir: "/var/cache/jojessgreet".into(),
             gap: 1,
+            background: "terminal".into(),
             display: DisplayConfig::default(),
             // A 3 x 3 grid at 0/33/67% (33/34/33 wide and tall); `gap` spaces it.
             panes: vec![
@@ -182,6 +217,24 @@ impl Config {
         if jgreet_render::Profile::from_name(&cfg.profile).is_none() && cfg.profile != "auto" {
             warnings.push(format!("unknown profile {:?}; using auto", cfg.profile));
             cfg.profile = "auto".into();
+        }
+        if parse_background(&cfg.background).is_none() {
+            warnings.push(format!(
+                "bad background {:?} (terminal, black or #rrggbb); using terminal",
+                cfg.background
+            ));
+            cfg.background = "terminal".into();
+        }
+        for p in &mut cfg.panes {
+            if p.background
+                .as_deref()
+                .is_some_and(|b| parse_background(b).is_none())
+            {
+                warnings.push(format!(
+                    "bad pane background {:?} (terminal, black or #rrggbb); using the screen's",
+                    p.background.take().unwrap_or_default()
+                ));
+            }
         }
         cfg.fps = cfg.fps.min(60);
         cfg.gap = cfg.gap.min(10);
@@ -296,6 +349,14 @@ mod tests {
     }
 
     #[test]
+    fn stack_config_parses_cleanly() {
+        let (cfg, warnings) = Config::parse(include_str!("../../../sample.stack.toml"));
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(cfg.panes[0].anim, "thunderstorm");
+        assert_eq!(cfg.panes.iter().filter(|p| p.is_login()).count(), 1);
+    }
+
+    #[test]
     fn showcase_config_parses_cleanly() {
         let text = include_str!("../../../sample.showcase.toml");
         let (cfg, warnings) = Config::parse(text);
@@ -316,6 +377,43 @@ mod tests {
         assert!(w.is_empty(), "{w:?}");
         assert!(cfg.panes[0].border);
         assert!(!cfg.panes[1].border);
+    }
+
+    #[test]
+    fn backgrounds_parse_and_bad_ones_warn() {
+        use jgreet_render::Rgb;
+        assert_eq!(parse_background("terminal"), Some(None));
+        assert_eq!(parse_background("black"), Some(Some(Rgb::BLACK)));
+        assert_eq!(
+            parse_background("#18181a"),
+            Some(Some(Rgb {
+                r: 0x18,
+                g: 0x18,
+                b: 0x1a
+            }))
+        );
+        for bad in ["", "grey", "#123", "#12345g", "181818"] {
+            assert_eq!(parse_background(bad), None, "{bad:?}");
+        }
+        let (cfg, w) = Config::parse(
+            "background = \"black\"\n[[pane]]\nanim = \"login\"\nx = 40\ny = 40\nw = 20\nh = 20\nbackground = \"#181818\"\n",
+        );
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(
+            cfg.panes[0].background_rgb(&cfg.background),
+            Some(Rgb {
+                r: 0x18,
+                g: 0x18,
+                b: 0x18
+            })
+        );
+        let (cfg, w) = Config::parse(&format!("background = \"nope\"\n{LOGIN}"));
+        assert_eq!((w.len(), cfg.background.as_str()), (1, "terminal"));
+        let (cfg, w) = Config::parse(
+            "[[pane]]\nanim = \"login\"\nx = 40\ny = 40\nw = 20\nh = 20\nbackground = \"grey\"\n",
+        );
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert_eq!(cfg.panes[0].background, None);
     }
 
     #[test]

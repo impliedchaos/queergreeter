@@ -17,7 +17,8 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**, or run
 **Docs:** [docs/PANES.md](docs/PANES.md) · [TODO.md](TODO.md) ·
 [sample.config.toml](sample.config.toml) ·
 [sample.showcase.toml](sample.showcase.toml) (the newer anims; try it with
-`JGREET_SAMPLE=sample.showcase.toml scripts/testinterm.sh`)
+`JGREET_SAMPLE=sample.showcase.toml scripts/testinterm.sh`) ·
+[sample.stack.toml](sample.stack.toml) (stacked panes over a full-screen storm)
 
 
 ![gay photo of screens](res/20261221_024720.jpg)
@@ -94,6 +95,7 @@ docs/              PANES.md, PACKAGES.md
 hosts/             per-host overrides laid over the sample (hosts/<hostname>.toml)
 sample.config.toml commented config; install as /etc/jojessgreet/config.toml
 sample.showcase.toml  sakura, storms, fog, warp and pulse, no GIFs
+sample.stack.toml  panes stacked over a full-screen thunderstorm, tiny login
 ```
 
 ## Build
@@ -113,6 +115,7 @@ build with sudo).
 ./install.sh                  # build as you, install with sudo
 ./install.sh --keep-config    # leave /etc/jojessgreet/config.toml as it is
                               # (--update-config / --with-config: same as default)
+./install.sh --config FILE    # deploy FILE (e.g. sample.stack.toml) instead of the sample
 ./install.sh --uninstall      # remove /opt/jojessgreet (config kept)
 ```
 
