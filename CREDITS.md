@@ -8,11 +8,14 @@ licences are listed separately in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 ## Adapted code
 
+Both sources below are the project owner's own **unpublished** projects, so
+there is nowhere to link to: the adapted code is the same author's work,
+licensed here under GPL-3.0-or-later like the rest of jojessgreet.
+
 ### termimg
 
-Rust image-to-terminal renderer by JojessF, doing chafa-style symbol
-matching. Licence: **unlicensed, "do what you want"** (its README). It takes
-chafa's approach, not its code.
+JojessF's Rust image-to-terminal renderer (unpublished), doing chafa-style
+symbol matching. It takes chafa's approach, not its code.
 
 | Our file | From |
 |---|---|
@@ -23,13 +26,12 @@ chafa's approach, not its code.
 
 ### fifo (via gayncmpcpp)
 
-fifo is JojessF's terminal music visualiser for MPD, vendored into
-gayncmpcpp (JojessF's Rust port of ncmpcpp) as `rust/vendor/fifo`. Its
+fifo is JojessF's terminal music visualiser for MPD (unpublished), also
+vendored into gayncmpcpp, JojessF's unpublished Rust port of ncmpcpp. Its
 plasma and Game of Life modes are fifo's own code. Only fifo's wave,
-spectrum and ellipse modes are ported from ncmpcpp, and we took none of
-those. fifo declares no licence of its own. It ships inside gayncmpcpp,
-which carries ncmpcpp's GPL-2.0-or-later (COPYING), and that is compatible
-with our GPL-3.0-or-later either way.
+spectrum and ellipse modes are ported from
+[ncmpcpp](https://github.com/ncmpcpp/ncmpcpp) (GPL-2.0-or-later), and we took
+none of those.
 
 | Our file | From fifo |
 |---|---|
