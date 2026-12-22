@@ -158,8 +158,5 @@ they are twice as wide as tall, so clips look squashed there).
 
 ## Credits
 
-- Cell matching, Oklab and palettes: termimg.
-- Game of Life grid and plasma shader: gayncmpcpp (`rust/vendor/fifo`).
-- Fire: the classic Doom PSX fire spread (own colour ramp and tuning).
-- Bonsai: inspired by cbonsai; own growth code.
-- Animation trait shape: tuigreet.
+See [CREDITS.md](../CREDITS.md) for where each animation and the matcher come
+from, and their licences.

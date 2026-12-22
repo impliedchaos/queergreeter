@@ -1,11 +1,14 @@
 # jojessgreet
 
-A [greetd](https://sr.ht/~kennylevinsen/greetd/) greeter with animated
-cell-graphics panes: Game of Life and plasma drawn in coloured unicode
-blocks and braille around a login box, termimg-style. Runs on the bare Linux
-console, in X11, or under Wayland (cage).
+A SLOP [greetd](https://sr.ht/~kennylevinsen/greetd/) greeter with animated
+cell-graphics panes: Game of Life, plasma, fire, matrix rain, a growing
+bonsai and GIFs drawn in coloured unicode blocks and braille around a login
+box, termimg-style. Runs on the bare Linux console, in X11, or under
+Wayland (cage).
 
-Personal project, GPL-3.0-or-later. Not published anywhere.
+GPL-3.0-or-later ([LICENSE](LICENSE)); the built `jojessgreet` binary links
+the GPL-3.0-only `greetd_ipc` crate. Borrowed code and ideas:
+[CREDITS.md](CREDITS.md); dependency licences: [THIRD-PARTY.md](THIRD-PARTY.md).
 
 **Dependencies:** greetd, plus per display path (TTY / X11 / Wayland /
 XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**, or run
@@ -240,7 +243,6 @@ Packages per path: [docs/PACKAGES.md](docs/PACKAGES.md).
 
 ## Credits
 
-- Cell matching, Oklab and palettes: termimg.
-- Game of Life grid and plasma shader: gayncmpcpp (`rust/vendor/fifo`).
-- Greeter ideas (IPC flow, Animation trait, X session wrapping): tuigreet
-  (GPL-3.0) and disgreet (Apache-2.0).
+Borrowed code (termimg, gayncmpcpp) and ideas (greetd, tuigreet, disgreet,
+cbonsai, the Doom fire): [CREDITS.md](CREDITS.md). Crate licences:
+[THIRD-PARTY.md](THIRD-PARTY.md), regenerated with `scripts/third-party.sh`.
