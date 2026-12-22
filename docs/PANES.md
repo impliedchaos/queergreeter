@@ -9,8 +9,9 @@ console.
 
 | Kind | Status | Notes |
 |---|---|---|
-| Procedural animation (`life`, `plasma`, `fire`, `matrix`, `bonsai`) | ✅ | Implements `Animation`; computed every frame. |
-| Pre-rendered GIF / still image | 🧪 planned | Frames matched to cells ahead of time by a separate tool; the greeter only plays them back. |
+| Procedural animation (`life`, `plasma`, `fire`, `matrix`, `bonsai`, `bonsai-sakura`, `rainstorm`, `thunderstorm`, `fog`, `warp`) | ✅ | Implements `Animation`; computed every frame. |
+| Pre-rendered GIF (`gif`) | ✅ | Decoded ahead of time by `jgreet-prerender`; the greeter only plays clips back (see below). |
+| Still image (PNG) | 🧪 planned | Same route as GIFs. |
 | Other terminal programs (cmatrix, cava, …) | 🚫 not planned | Would need a pty + terminal emulator inside the greeter, running arbitrary programs as `_greetd` on the login screen. Port the effect as an `Animation` instead. |
 
 ## Configuring panes
@@ -19,7 +20,9 @@ In `/etc/jojessgreet/config.toml` (see `sample.config.toml`):
 
 ```toml
 [[pane]]
-anim = "plasma"      # life | plasma | fire | matrix | bonsai | gif | login
+anim = "plasma"      # life | plasma | fire | matrix | bonsai | bonsai-sakura |
+                     # rainstorm | thunderstorm | fog | warp | gif | login
+pulse = true         # optional: keypress ring + flash (any pane, gif too)
 x = 75               # left edge, percent of screen width
 y = 0                # top edge, percent of screen height
 w = 25               # width, percent
@@ -41,6 +44,24 @@ fit = "cover"        # gif only, optional: contain (default) | cover | stretch
   `cover` fills the pane and crops the edges, `stretch` fills it and loses the
   aspect. Try one with `./gif-prerender.sh <name> --fit cover`.
 - `fps = 0` turns all animations off.
+- The newer animations:
+  - `bonsai-sakura`: a cherry tree grows in a pot, blooms, sheds petals on
+    the wind (they settle and fade), then a new tree grows. Keys: a gust;
+    failed login: a flurry.
+  - `rainstorm`: three layers of slanted rain, gusts, splashes, a rolling
+    cloud band. `thunderstorm`: the same plus forked lightning every 4-11 s
+    (at least 3 s apart, at most a double flash; keys may call one).
+  - `fog`: layered drifting mist, thicker low, slowly breathing; keys stir a
+    swirl into it.
+  - `warp`: a 3D starfield that cruises, then eases into warp (long radial
+    streaks) and back every 10-20 s; keys give it a kick.
+  - `rainstorm`, `thunderstorm` and `warp` default to braille glyphs (thin
+    streaks); the rest to blocks. `glyphs = ...` overrides.
+- `pulse` (any pane): `true` adds a keypress pulse: a ring spreads from the
+  pane's centre (faintly over blank background) and drawn pixels flash, gone
+  in under 2 s. Unset = the animation's own default (plasma pulses by itself,
+  nothing else does); `false` also turns plasma's off. Preview with
+  `jgreet-prerender --preview x.gif --pulse` (any key but space/q pulses).
 - A pane with an unknown `anim` or `glyphs` is skipped with an on-screen
   warning; it never stops the greeter.
 
@@ -117,7 +138,14 @@ Rules:
 Exactly one pane must be `anim = "login"`: the login box is drawn there, on
 top of everything, with a blank background and always a border. If it is
 smaller than 30 x 5 cells it grows around its centre (staying on screen); in
-a short box the spacer lines and then older messages are dropped first. A
+a short box the spacer lines and then older messages are dropped first.
+
+Inside: the hostname centred in the top border; `user:` and `pass:` labels
+right-aligned so the colons line up, values left-aligned after them, the
+block centred on a field column at least 16 wide (typing doesn't move it).
+Non-secret PAM prompts show PAM's own text as the label. Below that the
+session picker (`◂ i3 · x11 ▸`), unlabelled and centred on its own, then
+messages, each centred; the whole lot is centred down the box. A
 config with none gets a centred one and a warning; with several, the first
 wins. `jojessgreet --lint` (and so `install.sh`) treats both as errors.
 
@@ -126,15 +154,19 @@ wins. `jojessgreet --lint` (and so `install.sh`) treats both as errors.
 GIFs are turned into **clips** ahead of time by `jgreet-prerender`, so **no
 image decoder runs on the login screen**. A clip (`.jgclip`) holds plain RGB
 frames and delays at a generous size; the greeter checks it against hard
-limits (1024 px a side, 1000 frames, 64 MiB), fits it into the pane keeping
-its aspect, and matches cells live, so one clip works at any font size, path
+limits (1024 px a side, 1000 frames, 64 MiB), fits it into the pane as the
+pane's `fit` says (`contain` by default), and matches cells live, so one clip works at any font size, path
 or profile. A missing or bad clip only drops that pane, with a warning.
 
 ```sh
 jgreet-prerender cat.gif -o cat.jgclip [--max 240]   # render (writes only to -o)
 jgreet-prerender --preview cat.gif                   # look, as the greeter would draw it
 jgreet-prerender --preview cat.jgclip --profile console --glyphs console --size 60x16
+jgreet-prerender --preview cat.gif --fit cover       # contain (default) | cover | stretch
 ```
+
+`./gif-prerender.sh <name> [options]` in the repo runs the preview on
+`gif/<name>.gif`, building `jgreet-prerender` first if needed.
 
 For the installed greeter: put GIFs in `./gif/<name>.gif` in the repo, or
 `/etc/jojessgreet/clips/<name>.gif`; `install.sh` lists and renders each (as
@@ -145,10 +177,11 @@ the greeter user, the file piped in) to
 [[pane]]
 anim = "gif"
 file = "cat"          # or an absolute path to a .jgclip
-x = 40
+fit = "cover"         # optional: contain (default) | cover | stretch
+x = 33
 y = 0
-w = 20
-h = 30
+w = 34
+h = 33
 glyphs = "all"        # optional; "all" looks best for pictures
 ```
 

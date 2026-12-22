@@ -60,7 +60,14 @@ fifo's own credits, which carry over to those animations:
 | [tuigreet](https://github.com/apognu/tuigreet) | GPL-3.0 | greetd conversation flow, X session wrapping with startx, remembering users |
 | disgreet | Apache-2.0 | small core/UI split, previous-user cache, cage + alacritty deployment |
 | [cbonsai](https://gitlab.com/jallbrit/cbonsai) | GPL-3.0 | the idea of a bonsai that grows branch by branch (`bonsai.rs` is our own) |
+| [csakura](https://github.com/realstrawhat/csakura) | MIT | the look of a cherry-blossom bonsai shedding petals (`sakura.rs`, anim `bonsai-sakura`, is our own) |
 | Doom PSX fire | (algorithm) | the heat-spread fire effect, as described by Fabien Sanglard; colour ramp and tuning are our own (`fire.rs`) |
+
+## Our own
+
+`rainstorm.rs`, `thunderstorm.rs`, `fog.rs` (own value noise), `warp.rs`,
+`matrix.rs` and `effect.rs` (the keypress pulse, generalised from the plasma
+pane's) draw on no outside code or specific source.
 
 ## Assets
 

@@ -23,10 +23,21 @@ fn main() -> io::Result<()> {
         .unwrap_or_else(Profile::detect);
     let renderer = Renderer::new(profile);
 
-    // Four corner panes plus fire under the login box.
+    // Four corner panes plus one under the login box; animation names after
+    // the profile replace the defaults (cycled to fill all five).
+    let names: Vec<String> = std::env::args().skip(2).collect();
+    let names = if names.is_empty() {
+        ["life", "matrix", "plasma", "fire", "fire"]
+            .map(String::from)
+            .to_vec()
+    } else {
+        names
+    };
     let mut rng = Rng::from_time();
-    let mut panes: Vec<Pane> = ["life", "matrix", "plasma", "fire", "fire"]
+    let mut panes: Vec<Pane> = names
         .iter()
+        .cycle()
+        .take(5)
         .map(|n| Pane::new(by_name(n, &mut rng, None).expect("known animation")))
         .collect();
 

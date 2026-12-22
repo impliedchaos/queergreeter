@@ -1,20 +1,21 @@
 //! Sum-of-sines plasma, after fifo's `draw_plasma` (vendored in gayncmpcpp). With no music, it
 //! drifts on its own; keypresses send a ripple out from the centre (the beat
 //! of the original) and a failed login also kicks the hue.
+//!
+//! The pulse is built in (it also speeds the shader's own time, which a
+//! post-effect can't) but shares its timing with [`crate::effect::Pulse`].
+//! A pane's `pulse` setting turns it off or on instead of layering the
+//! generic effect over it; see [`Animation::own_pulse`].
 
 use jgreet_render::{GlyphSet, Pixels, hsv};
 
 use crate::{Animation, Poke};
 
 mod tune {
+    pub use crate::effect::tune::{FLASH, PULSE_DECAY, RIPPLE_SHARPNESS, RIPPLE_SPEED};
     /// Shader speed at rest, and the extra a ripple adds while it lasts.
     pub const SPEED: f64 = 0.35;
     pub const SPEED_PULSE: f64 = 1.2;
-    /// How long a ripple's flash and speed-up last.
-    pub const PULSE_DECAY: f64 = 0.4;
-    /// Ripple speed (half-heights per second) and sharpness (bigger = thinner).
-    pub const RIPPLE_SPEED: f64 = 2.5;
-    pub const RIPPLE_SHARPNESS: f64 = 40.0;
     /// Pattern density; higher is busier.
     pub const ZOOM: f64 = 3.0;
     /// Slow swirl strength and arm count.
@@ -26,7 +27,6 @@ mod tune {
     pub const MIN_VALUE: f64 = 0.25;
     /// Below this intensity a sub-pixel stays black (lets the background in).
     pub const CUTOFF: f64 = 0.18;
-    pub const FLASH: f64 = 0.5;
     /// Hue variation across the pattern, over time and outwards; kicks.
     pub const HUE_SPREAD: f64 = 0.5;
     pub const HUE_DRIFT: f64 = 0.03;
@@ -42,6 +42,8 @@ pub struct Plasma {
     pulse: f64,
     since_poke: f64,
     hue: f64,
+    /// Built-in keypress pulse (on unless a pane's `pulse = false`).
+    pulse_on: bool,
     glyphs: GlyphSet,
 }
 
@@ -54,6 +56,7 @@ impl Plasma {
             pulse: 0.0,
             since_poke: 1e9,
             hue: 0.0,
+            pulse_on: true,
             glyphs,
         }
     }
@@ -89,9 +92,19 @@ impl Animation for Plasma {
             Poke::AuthFailed => tune::HUE_KICK_FAIL,
             Poke::AuthOk => return,
         };
-        self.pulse = 1.0;
-        self.since_poke = 0.0;
+        if self.pulse_on {
+            self.pulse = 1.0;
+            self.since_poke = 0.0;
+        }
         self.hue = (self.hue + kick).rem_euclid(1.0);
+    }
+
+    fn own_pulse(&mut self, on: bool) -> bool {
+        self.pulse_on = on;
+        if !on {
+            self.pulse = 0.0;
+        }
+        true
     }
 
     fn draw(&self, px: &mut Pixels) {

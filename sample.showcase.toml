@@ -1,0 +1,101 @@
+# jojessgreet showcase config: the newer animations (sakura, rain, storm,
+# fog, warp) and the `pulse` option, around the login box. No GIFs, so it
+# works on a fresh checkout.
+#
+# Every key is explained in sample.config.toml; this file sets only the
+# panes plus the few keys needed to run it. Try it without installing:
+#   JGREET_SAMPLE=sample.showcase.toml scripts/testinterm.sh
+# Check it:
+#   target/release/jojessgreet --lint --config sample.showcase.toml
+# To use it for real, copy it to /etc/jojessgreet/config.toml (install.sh
+# deploys sample.config.toml, not this file).
+
+default_session = "i3"
+hide_sessions = ["lightdm-xsession"]
+x_wrapper = "startx /usr/bin/env"
+profile = "auto"
+fps = 30
+cache_dir = "/var/cache/jojessgreet"
+gap = 1
+
+[display]
+primary = "eDP-1"
+mirror = true
+span = false
+mode = "1920x1080"
+
+# Layout: 3 x 3 grid, x/y = 0, 33, 67, w/h = 33, 34, 33.
+# Type in the login box to see the weather react: keys gust the rain and
+# swirl the fog, a failed login calls a lightning strike and rolls fog in,
+# a good one engages warp.
+
+# --- top row: weather ---
+[[pane]]
+anim = "rainstorm"
+x = 0
+y = 0
+w = 33
+h = 33
+
+[[pane]]
+anim = "bonsai-sakura"
+x = 33
+y = 0
+w = 34
+h = 33
+
+[[pane]]
+anim = "thunderstorm"
+x = 67
+y = 0
+w = 33
+h = 33
+
+# --- middle row ---
+[[pane]]
+anim = "fog"
+x = 0
+y = 33
+w = 33
+h = 34
+
+[[pane]]
+anim = "login"
+x = 33
+y = 33
+w = 34
+h = 34
+
+[[pane]]
+anim = "warp"
+x = 67
+y = 33
+w = 33
+h = 34
+
+# --- bottom row: the pulse option on older anims ---
+# pulse = true adds plasma's keypress ring and flash to any pane.
+[[pane]]
+anim = "matrix"
+pulse = true
+x = 0
+y = 67
+w = 33
+h = 33
+
+[[pane]]
+anim = "bonsai"
+pulse = true
+x = 33
+y = 67
+w = 34
+h = 33
+
+# plasma pulses by itself; this one has it turned off, for contrast.
+[[pane]]
+anim = "plasma"
+pulse = false
+x = 67
+y = 67
+w = 33
+h = 33

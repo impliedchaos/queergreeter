@@ -58,7 +58,8 @@ mode = "1920x1080"
 # Panes: rectangles in PERCENT of the screen (x, y = top-left corner; w, h =
 # size), so a layout fits any resolution and font. Panes may overlap; the
 # login pane is drawn last, on top, with a blank background.
-# anim:   life | plasma | fire | matrix | bonsai | gif | login
+# anim:   life | plasma | fire | matrix | bonsai | bonsai-sakura | rainstorm |
+#         thunderstorm | fog | warp | gif | login
 #         exactly ONE pane must be login: the login box goes there (grown to
 #         at least 30 x 5 cells if smaller; install.sh refuses a config
 #         without exactly one)
@@ -73,6 +74,11 @@ mode = "1920x1080"
 #         and ~17x the work of blocks, so keep it for small panes)
 # border: true | false  (optional, default true: a thin box around the pane;
 #         the login box always has one)
+# pulse:  true | false  (optional; any pane, gif included): on a keypress or
+#         failed login a ring spreads from the pane's centre (faintly over
+#         blank background) and the picture flashes brighter, fading in under
+#         two seconds. Unset = the animation's default: plasma pulses by
+#         itself (false turns that off), nothing else does.
 #
 # Layout: a 3 x 3 grid of tiles that meet edge to edge; `gap` (above) puts
 # the space between them, in cells:
@@ -105,6 +111,7 @@ h = 33
 anim = "gif"
 file = "ariacorpse"
 fit = "stretch"
+pulse = true
 x = 0
 y = 33
 w = 33
@@ -121,6 +128,7 @@ h = 34
 anim = "gif"
 file = "ariatypes"
 fit = "stretch"
+pulse = true
 x = 67
 y = 33
 w = 33

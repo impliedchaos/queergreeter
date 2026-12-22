@@ -106,7 +106,12 @@ impl App {
                     } else {
                         jgreet_anim::by_name(&p.anim, &mut rng, glyphs)?
                     };
-                    Some((p.clone(), Pane::new(anim)))
+                    let pane = Pane::new(anim);
+                    let pane = match p.pulse {
+                        Some(on) => pane.with_pulse(on),
+                        None => pane,
+                    };
+                    Some((p.clone(), pane))
                 })
                 .collect()
         };

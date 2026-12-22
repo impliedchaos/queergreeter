@@ -23,7 +23,8 @@ build() {
     (cd "$ROOT" && cargo build --release -q -p jojessgreet -p jgreet-prerender)
 }
 
-# make_config NAME: writes /tmp/jgreet-NAME.toml from sample.config.toml with
+# make_config NAME: writes /tmp/jgreet-NAME.toml from sample.config.toml (or
+# $JGREET_SAMPLE, e.g. sample.showcase.toml; relative to the repo) with
 # its cache in /tmp/jgreet-cache-NAME, renders ./gif/*.gif into that cache's
 # clips/ (like install.sh does for the real cache, which only the greeter
 # user can read), and prints the config path.
@@ -31,7 +32,7 @@ make_config() {
     cfg="/tmp/jgreet-$1.toml"
     sed -e "s|^cache_dir = .*|cache_dir = \"/tmp/jgreet-cache-$1\"|" \
         -e "s|^profile = .*|profile = \"${JGREET_PROFILE:-auto}\"|" \
-        "$ROOT/sample.config.toml" > "$cfg"
+        "$ROOT/${JGREET_SAMPLE:-sample.config.toml}" > "$cfg"
     render_clips "/tmp/jgreet-cache-$1/clips"
     echo "$cfg"
 }

@@ -1,10 +1,10 @@
 # jojessgreet
 
 A SLOP [greetd](https://sr.ht/~kennylevinsen/greetd/) greeter with animated
-cell-graphics panes: Game of Life, plasma, fire, matrix rain, a growing
-bonsai and GIFs drawn in coloured unicode blocks and braille around a login
-box, termimg-style. Runs on the bare Linux console, in X11, or under
-Wayland (cage).
+cell-graphics panes: Game of Life, plasma, fire, matrix rain, bonsai and
+sakura trees, storms, fog, a warp starfield and GIF clips drawn in coloured
+unicode blocks and braille around a login box, termimg-style. Runs on the
+bare Linux console, in X11, or under Wayland (cage).
 
 GPL-3.0-or-later ([LICENSE](LICENSE)); the built `jojessgreet` binary links
 the GPL-3.0-only `greetd_ipc` crate. Borrowed code and ideas:
@@ -15,20 +15,26 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**, or run
 `./checkforpackages.sh` to see what this machine is missing.
 
 **Docs:** [docs/PANES.md](docs/PANES.md) · [TODO.md](TODO.md) ·
-[sample.config.toml](sample.config.toml)
+[sample.config.toml](sample.config.toml) ·
+[sample.showcase.toml](sample.showcase.toml) (the newer anims; try it with
+`JGREET_SAMPLE=sample.showcase.toml scripts/testinterm.sh`)
 
 
 ![gay photo of screens](res/20261221_024720.jpg)
 ```
- ┌────────────┐                                      ┌────────────┐
- │ ▀▄█ ▄▀ ▄   │      ┌ niwaishi ───────────────┐     │ ░▒▓█▓▒░▒▓  │
- │  ▄▀▀ █▄    │      │user     jojess          │     │ ▓█▓▒░░▒▓█  │
- └────────────┘      │Password: ••••••▏        │     └────────────┘
- ┌────────────┐      │                         │     ┌────────────┐
- │ ░▒▓█▓▒░▒▓  │      │session  ◂ i3 · x11 ▸    │     │ ▀▄█ ▄▀ ▄   │
- │ ▓█▓▒░░▒▓█  │      └─────────────────────────┘     │  ▄▀▀ █▄    │
- └────────────┘                                      └────────────┘
-   life · plasma · fire below the login box (sketch; real layout in sample.config.toml)
+ ┌────────────┐ ┌──────────────┐ ┌────────────┐
+ │ ▀▄█ ▄▀ ▄   │ │   bonsai     │ │ ░▒▓█▓▒░▒▓  │
+ │  ▄▀▀ █▄    │ │              │ │ ▓█▓▒░░▒▓█  │
+ └────────────┘ └──────────────┘ └────────────┘
+ ┌────────────┐ ┌── niwaishi ──┐ ┌────────────┐
+ │  gif       │ │ user: jojess │ │  gif       │
+ │            │ │ pass: ••••▏  │ │            │
+ │            │ │ ◂ i3 · x11 ▸ │ │            │
+ └────────────┘ └──────────────┘ └────────────┘
+ ┌────────────┐ ┌──────────────┐ ┌────────────┐
+ │ ░▒▓█▓▒░▒▓  │ │  gif         │ │ ▀▄█ ▄▀ ▄   │
+ └────────────┘ └──────────────┘ └────────────┘
+   3x3 grid, login box in the middle (sketch; real layout in sample.config.toml)
 ```
 
 ## Status
@@ -43,8 +49,14 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**, or run
 ## Features
 
 - **Panes:** configurable rectangles (percent of the screen), each running an
-  animation (`life`, `plasma`, `fire`, `matrix`, `bonsai`) or a GIF clip, with optional borders. They may sit under the
-  login box.
+  animation (`life`, `plasma`, `fire`, `matrix`, `bonsai`,
+  `bonsai-sakura`, `rainstorm`, `thunderstorm`, `fog`, `warp`) or a GIF clip
+  (`fit = contain | cover | stretch`), with optional borders, spaced by `gap`
+  cells. One pane is the login box; others may sit under it.
+- **Login box:** hostname centred in the top border; `user:` / `pass:`
+  labels right-aligned so the colons line up, values left-aligned, the block
+  centred on a fixed-width field so typing doesn't move it; the session
+  picker and messages each centred on their own line; all centred down.
 - **Cell graphics:** animations draw into a 2×4 sub-pixel canvas; each cell
   gets the best glyph and colour pair (Oklab matching, from termimg).
 - **Colour profiles:** 24-bit (alacritty), 256, and the Linux console
@@ -56,7 +68,8 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**, or run
   wiped from memory after sending and never logged, greetd on its own thread
   so animations never freeze.
 - **Monitors (X11):** mirror to every display at 1080p (default), primary
-  only, or span across displays, from `[display]` in the config.
+  only, or span across displays, from `[display]` in the config; primary
+  per machine via `hosts/<hostname>.toml`.
 - **Never locks you out:** a broken config falls back to defaults with an
   on-screen warning; the greeter must not panic.
 
@@ -65,7 +78,8 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**, or run
 ```
 crates/
   jgreet-render/   cell graphics: Oklab, palettes, glyph sets, matcher
-  jgreet-anim/     Animation trait, panes, life, plasma, fire, matrix, bonsai, clip player
+  jgreet-anim/     Animation trait, panes, pulse effect, life, plasma, fire, matrix,
+                   bonsai, bonsai-sakura, rain/thunderstorm, fog, warp, clip player
   jgreet-prerender/  GIF -> .jgclip, plus a terminal preview
   jojessgreet/     the greeter: config, sessions, greetd, remember, UI, display
 contrib/           launchers greetd runs (jojessgreet-x11, jojessgreet-cage),
@@ -79,6 +93,7 @@ scripts/           test launchers (mock mode)
 docs/              PANES.md, PACKAGES.md
 hosts/             per-host overrides laid over the sample (hosts/<hostname>.toml)
 sample.config.toml commented config; install as /etc/jojessgreet/config.toml
+sample.showcase.toml  sakura, storms, fog, warp and pulse, no GIFs
 ```
 
 ## Build
@@ -97,14 +112,16 @@ build with sudo).
 ./install.sh --dry-run        # what it would do
 ./install.sh                  # build as you, install with sudo
 ./install.sh --keep-config    # leave /etc/jojessgreet/config.toml as it is
+                              # (--update-config / --with-config: same as default)
 ./install.sh --uninstall      # remove /opt/jojessgreet (config kept)
 ```
 
 The installed greeter reads **only `/etc/jojessgreet/config.toml`** (or its
 built-in defaults when there is none), never `sample.config.toml`; only the
 test scripts use the sample. `install.sh` ends by saying whether `/etc`
-matches the sample. By default it stages the sample there (with a timestamped
-backup of the old one, after checking it).
+matches the sample. By default it replaces `/etc/jojessgreet/config.toml`
+with the sample (plus host overrides, below) after linting it; an old one that
+differs is kept as `config.toml.bak-<timestamp>`.
 
 Per-host overrides: **`hosts/<hostname>.toml`** holds only what differs on that
 machine (e.g. `[display] primary = "eDP-1"` on yori, `"DisplayPort-2"` on
@@ -117,7 +134,7 @@ same name in both, `/etc` wins). Each install lists the GIFs it finds and
 renders them, as the greeter user, to `/var/cache/jojessgreet/clips/<name>.jgclip`.
 Use one with `anim = "gif"`, `file = "<name>"`. `JGREET_CLIP_MAX=N` sets the
 clip size (default 240 px). Preview first:
-`./gif-prerender.sh <name>` (or any path to a GIF).
+`./gif-prerender.sh <name> [--fit cover]` (or any path to a GIF).
 
 Then point greetd at one of these in `/etc/greetd/config.toml`
 (`[default_session]`, `user = "_greetd"`):
@@ -177,8 +194,11 @@ Other useful commands:
 
 ```sh
 jojessgreet --check                     # config warnings, sessions, exact commands
+jojessgreet --lint --config FILE        # strict: exit 1 on any config warning
+jojessgreet --merge sample.config.toml hosts/yori.toml   # config install.sh would deploy
 xrandr --query | jojessgreet --xrandr-plan   # monitor plan from [display]
 cargo run --release -p jgreet-anim --example panes   # animations only
+cargo run --release -p jgreet-anim --example panes -- truecolor warp fog   # chosen ones
 jgreet-prerender --preview some.gif     # how a GIF pane will look
 ```
 
@@ -203,24 +223,35 @@ span = false
 mode = "1920x1080"
 
 [[pane]]                  # x, y, w, h: percent of the screen
-anim = "life"             # life | plasma | fire | matrix | bonsai | gif | login
-x = 6
-y = 6
-w = 26
-h = 26
+anim = "life"             # life plasma fire matrix bonsai bonsai-sakura rainstorm
+                          # thunderstorm fog warp | gif | login; pulse = true: key pulse
+x = 0
+y = 0
+w = 33
+h = 33
 glyphs = "blocks"         # optional: console | blocks | braille | all
 border = true             # optional
 
+[[pane]]
+anim = "gif"
+file = "jojessaria"       # <cache_dir>/clips/jojessaria.jgclip
+fit = "contain"           # optional: contain | cover | stretch
+x = 0
+y = 33
+w = 33
+h = 34
+
 [[pane]]                  # exactly ONE login pane: the login box goes here
 anim = "login"
-x = 37
-y = 37
-w = 26
-h = 26
+x = 33
+y = 33
+w = 34
+h = 34
 ```
 
-The sample lays out nine tiles on a 3×3 grid, 5% apart and 6% from the
-screen edges, with the login box in the middle. `jojessgreet --lint --config
+The sample lays out nine tiles edge to edge on a 3×3 grid (x/y at 0, 33,
+67%; 33, 34, 33% wide and tall), `gap` cells apart, with the login box in the
+middle. `jojessgreet --lint --config
 FILE` checks a config strictly (install.sh refuses one with warnings).
 
 ## Display paths
@@ -231,6 +262,9 @@ sessions, VT ownership and privilege drop).
 - **TTY:** `jojessgreet` straight on greetd's VT.
 - **X11:** `xinit contrib/x11-session.sh`: xrandr from `[display]`, a kiosk i3
   (no bar, no key bindings), alacritty running the greeter. Mirrors displays.
+  alacritty's font is 10pt (`contrib/alacritty.toml`, about 240×67 cells at
+  1080p); the script exports `WINIT_X11_SCALE_FACTOR=1` so it isn't scaled by
+  the monitor's DPI and looks the same on a laptop panel and a desktop.
 - **Wayland / XWayland:** cage + alacritty; one monitor (cage can't mirror),
   picked with `wlr-randr`.
 

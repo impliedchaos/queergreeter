@@ -79,6 +79,10 @@ pub struct PaneConfig {
     pub file: Option<String>,
     /// For `anim = "gif"`: `contain` (default), `cover` or `stretch`.
     pub fit: Option<String>,
+    /// Keypress pulse (a ring from the centre plus a flash): `true` on,
+    /// `false` off, unset = the animation's own default (plasma pulses by
+    /// itself, nothing else does). Works on every pane, gif included.
+    pub pulse: Option<bool>,
 }
 
 fn yes() -> bool {
@@ -107,6 +111,7 @@ impl PaneConfig {
             border: true,
             file: None,
             fit: None,
+            pulse: None,
         }
     }
 }
@@ -191,7 +196,7 @@ impl Config {
             cfg.display.mode = DisplayConfig::default().mode;
         }
         cfg.panes.retain(|p| {
-            let ok_anim = matches!(p.anim.as_str(), "life" | "plasma" | "fire" | "matrix" | "bonsai" | "gif" | "login");
+            let ok_anim = matches!(p.anim.as_str(), "life" | "plasma" | "fire" | "matrix" | "bonsai" | "bonsai-sakura" | "rainstorm" | "thunderstorm" | "fog" | "warp" | "gif" | "login");
             let ok_file = p.anim != "gif" || p.file.as_deref().is_some_and(clip_ref_ok);
             let ok_glyphs = p
                 .glyphs
@@ -290,6 +295,15 @@ mod tests {
         assert_eq!(cfg.panes.len(), 9);
     }
 
+    #[test]
+    fn showcase_config_parses_cleanly() {
+        let text = include_str!("../../../sample.showcase.toml");
+        let (cfg, warnings) = Config::parse(text);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(cfg.panes.len(), 9);
+        assert_eq!(cfg.panes.iter().filter(|p| p.is_login()).count(), 1);
+    }
+
     /// A login pane, so test configs don't warn about missing one.
     const LOGIN: &str = "[[pane]]\nanim = \"login\"\nx = 40\ny = 40\nw = 20\nh = 20\n";
 
@@ -302,6 +316,26 @@ mod tests {
         assert!(w.is_empty(), "{w:?}");
         assert!(cfg.panes[0].border);
         assert!(!cfg.panes[1].border);
+    }
+
+    #[test]
+    fn pane_pulse_is_an_optional_bool() {
+        let pane = |extra: &str| {
+            format!("{LOGIN}[[pane]]\nanim = \"life\"\nx = 0\ny = 0\nw = 10\nh = 10\n{extra}\n")
+        };
+        let (cfg, w) = Config::parse(&pane(""));
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(cfg.panes[1].pulse, None);
+        for (text, want) in [("pulse = true", true), ("pulse = false", false)] {
+            let (cfg, w) = Config::parse(&pane(text));
+            assert!(w.is_empty(), "{w:?}");
+            assert_eq!(cfg.panes[1].pulse, Some(want));
+        }
+        for bad in ["pulse = \"yes\"", "pulse = 1"] {
+            let (cfg, w) = Config::parse(&pane(bad));
+            assert_eq!(w.len(), 1, "{bad}: {w:?}");
+            assert_eq!(cfg, Config::default());
+        }
     }
 
     #[test]

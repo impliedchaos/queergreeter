@@ -19,7 +19,7 @@ use ratatui::widgets::{Block, Paragraph};
 
 const USAGE: &str = "\
 usage: jgreet-prerender IN.gif -o OUT.jgclip [--max N]     (IN.gif may be - for stdin)
-       jgreet-prerender --preview FILE [--profile P] [--glyphs G] [--fit F] [--size COLSxROWS]
+       jgreet-prerender --preview FILE [--profile P] [--glyphs G] [--fit F] [--size COLSxROWS] [--pulse]
        jgreet-prerender IN.gif -o OUT.jgclip --preview ...   (render, then preview)
 
   -o PATH          write the clip here (nothing is written without -o)
@@ -30,7 +30,8 @@ usage: jgreet-prerender IN.gif -o OUT.jgclip [--max N]     (IN.gif may be - for 
   --glyphs G       console | blocks | braille | all (default blocks)
   --fit F          contain | cover | stretch (default contain), as a pane's fit
   --size CxR       preview pane size in cells (default: most of the terminal)
-  keys in preview: q / Esc quit, space pause";
+  --pulse          preview with the keypress pulse on, as a pane's pulse = true
+  keys in preview: q / Esc quit, space pause, any other key pokes (pulses)";
 
 struct Args {
     input: Option<PathBuf>,
@@ -41,6 +42,7 @@ struct Args {
     glyphs: GlyphSet,
     fit: Fit,
     size: Option<(u16, u16)>,
+    pulse: bool,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -53,6 +55,7 @@ fn parse_args() -> Result<Args, String> {
         glyphs: GlyphSet::Blocks,
         fit: Fit::Contain,
         size: None,
+        pulse: false,
     };
     let mut it = std::env::args().skip(1).peekable();
     while let Some(arg) = it.next() {
@@ -84,6 +87,7 @@ fn parse_args() -> Result<Args, String> {
                 let v = value("--glyphs")?;
                 a.glyphs = GlyphSet::from_name(&v).ok_or(format!("unknown glyphs {v}"))?;
             }
+            "--pulse" => a.pulse = true,
             "--fit" => {
                 let v = value("--fit")?;
                 a.fit = Fit::from_name(&v).ok_or(format!("unknown fit {v}"))?;
@@ -185,14 +189,16 @@ fn preview(clip: Clip, args: &Args) -> io::Result<()> {
     let profile = args.profile.unwrap_or_else(Profile::detect);
     let renderer = Renderer::new(profile);
     let info = format!(
-        " {}x{} px · {} frames · {:?} · {:?} · q quits, space pauses ",
+        " {}x{} px · {} frames · {:?} · {:?} · q quits, space pauses{} ",
         clip.width,
         clip.height,
         clip.frames.len(),
         profile,
-        args.glyphs
+        args.glyphs,
+        if args.pulse { ", keys pulse" } else { "" }
     );
-    let mut pane = Pane::new(Box::new(ClipPlayer::new(clip, args.glyphs, args.fit)));
+    let mut pane =
+        Pane::new(Box::new(ClipPlayer::new(clip, args.glyphs, args.fit))).with_pulse(args.pulse);
     let mut terminal = ratatui::init();
     let result = (|| -> io::Result<()> {
         let mut last = Instant::now();
