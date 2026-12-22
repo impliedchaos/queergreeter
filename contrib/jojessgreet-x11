@@ -4,8 +4,13 @@
 #   command = "/opt/jojessgreet/bin/jojessgreet-x11"
 # Starts the greeter's own X server on greetd's VT (rootless Xorg via logind),
 # on the first free display from :1, so a session's :0 is never in the way.
+# [display] hide_pointer (default on) starts X with -nocursor: no mouse pointer.
 set -eu
 SHARE=${JGREET_SHARE:-/opt/jojessgreet/share}
+JGREET_BIN=${JGREET_BIN:-/opt/jojessgreet/bin/jojessgreet}
+JGREET_CONFIG=${JGREET_CONFIG:-/etc/jojessgreet/config.toml}
+# Extra X server words from the config; nothing if that fails (pointer shown).
+extra=$("$JGREET_BIN" --config "$JGREET_CONFIG" --xorg-args 2>/dev/null) || extra=
 d=1
 while [ -e "/tmp/.X11-unix/X$d" ] || [ -e "/tmp/.X$d-lock" ]; do d=$((d + 1)); done
-exec xinit "$SHARE/x11-session.sh" -- ":$d" "vt${XDG_VTNR:-7}" -keeptty -nolisten tcp -noreset
+exec xinit "$SHARE/x11-session.sh" -- ":$d" "vt${XDG_VTNR:-7}" -keeptty -nolisten tcp -noreset $extra

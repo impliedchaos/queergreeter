@@ -59,6 +59,10 @@ span = false
 # Wanted mode. Displays that lack it are turned off if at least one has it;
 # if none has it, every display uses its own preferred mode.
 mode = "1920x1080"
+# Hide the mouse pointer. X11 path: the X server runs with -nocursor (no
+# pointer at all). cage (Wayland / XWayland) can't do that; there alacritty
+# hides it once you start typing.
+hide_pointer = true
 
 # Panes: rectangles in PERCENT of the screen (x, y = top-left corner; w, h =
 # size), so a layout fits any resolution and font. Panes may overlap and

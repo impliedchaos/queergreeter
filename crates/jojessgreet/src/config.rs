@@ -49,6 +49,8 @@ pub struct DisplayConfig {
     /// Wanted mode; displays without it are skipped if any has it, else every
     /// display uses its preferred mode.
     pub mode: String,
+    /// Hide the mouse pointer (X11 path: the X server runs with -nocursor).
+    pub hide_pointer: bool,
 }
 
 impl Default for DisplayConfig {
@@ -58,6 +60,7 @@ impl Default for DisplayConfig {
             mirror: true,
             span: false,
             mode: "1920x1080".into(),
+            hide_pointer: true,
         }
     }
 }

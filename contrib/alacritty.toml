@@ -17,6 +17,11 @@ dynamic_padding = false
 # 10pt is ~240 x 67 cells at 1920x1080.
 size = 10.0
 
+# Wherever the pointer is still visible (cage / Wayland, or X11 with
+# hide_pointer = false), tuck it away as soon as anyone types.
+[mouse]
+hide_when_typing = true
+
 [terminal]
 osc52 = "Disabled"
 
