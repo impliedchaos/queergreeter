@@ -18,7 +18,7 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**, or run
 [sample.config.toml](sample.config.toml)
 
 
-![gay photo of screens](20261221_024720.jpg)
+![gay photo of screens](res/20261221_024720.jpg)
 ```
  ┌────────────┐                                      ┌────────────┐
  │ ▀▄█ ▄▀ ▄   │      ┌ niwaishi ───────────────┐     │ ░▒▓█▓▒░▒▓  │
