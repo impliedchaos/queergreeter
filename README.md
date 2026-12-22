@@ -17,6 +17,8 @@ XWayland): see **[docs/PACKAGES.md](docs/PACKAGES.md)**, or run
 **Docs:** [docs/PANES.md](docs/PANES.md) · [TODO.md](TODO.md) ·
 [sample.config.toml](sample.config.toml)
 
+
+![gay photo of screens](20261221_024720.jpg)
 ```
  ┌────────────┐                                      ┌────────────┐
  │ ▀▄█ ▄▀ ▄   │      ┌ niwaishi ───────────────┐     │ ░▒▓█▓▒░▒▓  │
