@@ -110,6 +110,8 @@ impl App {
                         Box::new(jgreet_anim::Usage::new(
                             &jgreet_anim::Meter::parse_list(list).0,
                         ))
+                    } else if p.anim == "clock" {
+                        Box::new(jgreet_anim::Clock::new().with_seconds(p.seconds))
                     } else if p.anim == "flag" {
                         let design = p.flag.as_deref().and_then(jgreet_anim::Design::from_name);
                         Box::new(jgreet_anim::Flag::new(design.unwrap_or_default()))

@@ -15,6 +15,8 @@ const BANDS: [Rgb; 5] = [
     Rgb::new(91, 206, 250),
 ];
 const DATE: Rgb = Rgb::new(170, 170, 190);
+/// Colon blinks (on, then off) per second.
+const BLINKS_PER_SEC: f64 = 1.0;
 
 /// Local wall-clock time.
 #[derive(Clone, Copy, Debug, Default)]
@@ -89,9 +91,23 @@ pub struct Clock {
     /// Seconds until the time is read again.
     wait: f64,
     colour: Option<Rgb>,
+    seconds: bool,
+    /// Seconds running, for the blink.
+    t: f64,
 }
 
 impl Clock {
+    /// Show seconds too: `13:53:07`.
+    pub fn with_seconds(mut self, on: bool) -> Self {
+        self.seconds = on;
+        self
+    }
+
+    /// Lit for the first half of each blink.
+    fn colon_lit(&self) -> bool {
+        ((self.t * BLINKS_PER_SEC * 2.0) as u64).is_multiple_of(2)
+    }
+
     pub fn new() -> Self {
         Clock {
             now: local_now(),
@@ -108,9 +124,11 @@ impl Animation for Clock {
     fn resize(&mut self, _cols: u16, _rows: u16) {}
 
     fn step(&mut self, dt: f64) {
-        self.wait -= dt.clamp(0.0, 0.1);
+        let dt = dt.clamp(0.0, 0.1);
+        self.t += dt;
+        self.wait -= dt;
         if self.wait <= 0.0 {
-            self.wait = 0.25;
+            self.wait = 0.1;
             self.now = local_now();
         }
     }
@@ -122,8 +140,11 @@ impl Animation for Clock {
     fn draw(&self, px: &mut Pixels) {
         let Some(t) = self.now else { return };
         let (w, h) = (px.width(), px.height());
-        let colon = if t.second % 2 == 0 { ':' } else { ' ' };
-        let time = format!("{:02}{colon}{:02}", t.hour, t.minute);
+        let colon = if self.colon_lit() { ':' } else { ' ' };
+        let mut time = format!("{:02}{colon}{:02}", t.hour, t.minute);
+        if self.seconds {
+            time = format!("{time}{colon}{:02}", t.second);
+        }
         let date = format!("{:04}-{:02}-{:02}", t.year, t.month, t.day);
         // The date is shown when the time still fits above it.
         let dated = w >= width(&date) && h >= 24;
@@ -157,6 +178,33 @@ impl Animation for Clock {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn colons_blink_once_a_second() {
+        let mut c = Clock::new();
+        // Two seconds at 60 steps a second, counting each time it lights up.
+        let (mut was, mut blinks) = (false, 0);
+        for _ in 0..120 {
+            let lit = c.colon_lit();
+            blinks += u32::from(lit && !was);
+            was = lit;
+            c.step(1.0 / 60.0);
+        }
+        assert_eq!(blinks, 2);
+    }
+
+    #[test]
+    fn seconds_make_the_time_wider() {
+        let span = |on: bool| {
+            // Too short for the date, which is wider than the time.
+            let mut px = Pixels::new(60, 4);
+            Clock::new().with_seconds(on).draw(&mut px);
+            let lit = |x: &usize| (0..px.height()).any(|y| !px.get(*x, y).is_black());
+            let xs: Vec<usize> = (0..px.width()).filter(lit).collect();
+            xs.last().unwrap() - xs.first().unwrap()
+        };
+        assert!(span(true) > span(false));
+    }
 
     #[test]
     fn reads_a_plausible_time_and_draws_at_any_size() {

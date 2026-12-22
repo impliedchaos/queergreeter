@@ -95,6 +95,7 @@ hide_pointer = true
 #         cpu, gpu, mem, swap, net. Default "cpu,gpu".
 # flag:   for flag only (optional): trans (default), progress, pride, bi, pan,
 #         nonbinary or lesbian.
+# seconds: for clock only (optional): true shows seconds. Default false.
 # fit:    for gif only, how the clip fills its pane (optional):
 #         contain  whole clip, aspect kept, blank bars (default)
 #         cover    fills the pane, aspect kept, edges cropped

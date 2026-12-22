@@ -106,6 +106,9 @@ pub struct PaneConfig {
     pub meter: Option<String>,
     /// `flag` only: which flag, see [`jgreet_anim::Design`].
     pub flag: Option<String>,
+    /// `clock` only: show seconds.
+    #[serde(default)]
+    pub seconds: bool,
     /// This pane's outline and labels; unset = the screen's.
     pub border_color: Option<String>,
     pub label_color: Option<String>,
@@ -175,6 +178,7 @@ impl PaneConfig {
             background: None,
             meter: None,
             flag: None,
+            seconds: false,
             border_color: None,
             label_color: None,
         }

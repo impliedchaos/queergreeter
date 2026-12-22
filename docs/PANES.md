@@ -74,7 +74,7 @@ fit = "cover"        # gif only, optional: contain (default) | cover | stretch
     emitters. Keys: a puff; failed login: a red burst.
   - `aquarium`: fish, weed and bubbles. Keys startle the fish; a failed
     login scatters them.
-  - `clock`: large local time (24 hour) with the date. `label_color` recolours it.
+  - `clock`: large local time (24 hour) with the date; `seconds = true` adds seconds. `label_color` recolours it.
   - `flag`: a rippling pride flag; `flag = "trans"` (default), `"progress"`,
     `"pride"`, `"bi"`, `"pan"`, `"nonbinary"` or `"lesbian"`. Keys: a gust.
   - `fox`: a sleeping fox. Keys wake it; a failed login makes it grumpy.
